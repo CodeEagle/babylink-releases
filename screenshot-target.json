@@ -1,10 +1,10 @@
 {
   "repository": "CodeEagle/BabyLink",
   "branch": "claude/liquid-glass-update",
-  "source_sha": "5d1f1606bd6c6de943cb901661d66020b603d420",
+  "source_sha": "72c705d25cad24fb478cb122bfc33d5853ba2013",
   "pocket_ref": "v0.1.46",
   "scenes": "",
-  "note": "Simulator screenshots of BabyLink PR 1: host from open SDK v0.1.46, guest rebuilt with Pocket at its upstream revision",
-  "updated_at": "2026-12-12T10:22:00Z",
+  "note": "Simulator screenshots of BabyLink PR 1 at 72c705d (Today mini app liquid glass dependency fix)",
+  "updated_at": "2026-12-12T10:35:00Z",
   "pocket_guest_ref": "main"
 }
