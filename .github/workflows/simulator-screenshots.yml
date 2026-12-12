@@ -190,6 +190,27 @@ jobs:
           persist-credentials: false
           show-progress: false
 
+      # BabyLink renders glass through pocket_flutter's liquid_glass.frag. Use
+      # the shader from the guest toolchain's Pocket revision (for example an
+      # open Pocket pull request), as long as its uniform layout still matches
+      # the open SDK's Dart side.
+      - name: Use liquid glass shader from the guest toolchain revision
+        if: env.HAS_POCKET_KEY == 'true'
+        run: |
+          set -euo pipefail
+          src=pocket-source/sdk/packages/pocket_flutter/shaders/liquid_glass.frag
+          dst="$(find pocket-open-sdk -path '*pocket_flutter/shaders/liquid_glass.frag' -not -path '*/.git/*' | head -n 1)"
+          if [[ -f "$src" && -n "$dst" && -f "$dst" ]]; then
+            if diff <(grep '^uniform' "$src") <(grep '^uniform' "$dst") >/dev/null; then
+              cp "$src" "$dst"
+              echo "Overlaid $dst from Pocket $(git -C pocket-source rev-parse --short HEAD)"
+            else
+              echo "::warning::Uniform layout differs; keeping the open SDK shader"
+            fi
+          else
+            echo "::warning::liquid_glass.frag not found (src=$src dst=$dst); keeping the open SDK shader"
+          fi
+
       - name: Setup Node.js 24
         if: env.HAS_POCKET_KEY == 'true'
         uses: actions/setup-node@v4
@@ -333,11 +354,13 @@ jobs:
           cp -R build/dd/Build/Products/Debug-iphonesimulator/Runner.app build/ios/iphonesimulator/
           ls -d build/ios/iphonesimulator/*.app
 
-      - name: Install AXe (simulator taps and drags)
+      - name: Install AXe (simulator taps and drags) and ffmpeg (frame strips)
         continue-on-error: true
         run: |
           brew install cameroncooke/axe/axe
           axe --version
+          command -v ffmpeg >/dev/null 2>&1 || brew install ffmpeg
+          ffmpeg -hide_banner -version | head -n 1
 
       - name: Boot simulator, open each scene and take screenshots
         id: shots
@@ -388,64 +411,85 @@ jobs:
           for scene in $SCENES; do
             n="$(printf '%02d' "$i")"
             xcrun simctl openurl "$device" "babylink://app/scene/$scene"
-            sleep 0.4
-            xcrun simctl io "$device" screenshot "$out/${n}_${scene}_t0.4s.png"
-            sleep 3.6
+            sleep 4
             xcrun simctl io "$device" screenshot "$out/${n}_${scene}.png"
             i=$((i + 1))
           done
           kill -INT "$rec_pid" || true
           wait "$rec_pid" || true
 
-          # Interactions: real taps and drags on the bottom bar and the Quick Add
-          # menu, recorded on video, so the glass lens and the menu's opening and
-          # closing can be seen moving. Points are iPhone 16 Pro logical points.
+          # Interactions: real taps, a hold and a drag on the bottom bar and the
+          # Quick Add menu. Each one is its own short recording, started before
+          # the gesture and stopped after it settles, so the clip holds exactly
+          # one animation. simctl screenshots take seconds on the runner, so the
+          # motion is read from the videos (frame strips after this block).
+          # Points are iPhone 16 Pro logical points.
           if command -v axe >/dev/null 2>&1; then
+            axe touch --help 2>&1 | head -n 30 || true
+            axe swipe --help 2>&1 | head -n 30 || true
             shot() { xcrun simctl io "$device" screenshot "$out/$1.png" >/dev/null 2>&1 || true; }
+            clip() {
+              local name="$1"; shift
+              local log="$RUNNER_TEMP/rec_$name.log"
+              xcrun simctl io "$device" recordVideo --codec=h264 --force "$out/clip_$name.mp4" >"$log" 2>&1 &
+              local pid=$!
+              for _ in $(seq 1 60); do grep -q "Recording started" "$log" && break; sleep 0.2; done
+              sleep 0.6
+              echo "== $name: $*"
+              "$@" || echo "::warning::$name: gesture command failed"
+              sleep 2.5
+              kill -INT "$pid" || true
+              wait "$pid" || true
+              shot "${name}_end"
+            }
+            hold() {
+              axe touch -x "$1" -y "$2" --down --up --delay "$3" --udid "$device" && return 0
+              axe touch -x "$1" -y "$2" --down --udid "$device" || return 1
+              sleep "$3"
+              axe touch -x "$1" -y "$2" --up --udid "$device"
+            }
             bar_y=800
             x_today=66; x_feed=133; x_add=201; x_health=269; x_growth=336
             xcrun simctl openurl "$device" "babylink://app/scene/layout_today_chalk_ruler"
             sleep 3
-            axe describe-ui --udid "$device" > "$out/ui-tree.json" 2>&1 || true
-            head -c 4000 "$out/ui-tree.json" || true
-            echo
-            xcrun simctl io "$device" recordVideo --codec=h264 --force "$out/interactions.mp4" &
-            rec_pid=$!
-            sleep 1.5
             shot 20_bar_rest
-            echo "tap Feeding"; axe tap -x "$x_feed" -y "$bar_y" --udid "$device" || true
-            sleep 0.12; shot 21_bar_tap_feeding_t0.12s
-            sleep 1.5; shot 22_bar_feeding_selected
-            echo "tap Today"; axe tap -x "$x_today" -y "$bar_y" --udid "$device" || true
-            sleep 1.5
-            echo "hold Feeding"; axe touch -x "$x_feed" -y "$bar_y" --down --up --delay 1.5 --udid "$device" &
-            touch_pid=$!
-            sleep 0.7; shot 23_bar_hold_feeding
-            wait "$touch_pid" || true
-            sleep 1.2
-            echo "drag Today to Growth"; axe draw "$x_today,$bar_y" "$x_growth,$bar_y" --duration 2.0 --udid "$device" &
-            drag_pid=$!
-            sleep 1.0; shot 24_bar_drag_midway
-            wait "$drag_pid" || true
-            sleep 1.5; shot 25_bar_after_drag
-            echo "tap Today"; axe tap -x "$x_today" -y "$bar_y" --udid "$device" || true
-            sleep 1.5
-            echo "open Quick Add"; axe tap -x "$x_add" -y "$bar_y" --udid "$device" || true
-            sleep 0.1; shot 26_menu_open_t0.1s
-            sleep 0.2; shot 27_menu_open_t0.3s
-            sleep 1.5; shot 28_menu_open
-            echo "close Quick Add"; axe tap -x "$x_add" -y "$bar_y" --udid "$device" || true
-            sleep 0.1; shot 29_menu_close_t0.1s
-            sleep 1.5; shot 30_menu_closed
-            echo "open Quick Add again, close by tapping outside"
-            axe tap -x "$x_add" -y "$bar_y" --udid "$device" || true
-            sleep 1.5
-            axe tap -x 201 -y 140 --udid "$device" || true
-            sleep 1.5; shot 31_menu_closed_outside
-            kill -INT "$rec_pid" || true
-            wait "$rec_pid" || true
+            clip bar_1_tap_feeding axe tap -x "$x_feed" -y "$bar_y" --udid "$device"
+            clip bar_2_tap_growth axe tap -x "$x_growth" -y "$bar_y" --udid "$device"
+            clip bar_3_tap_today axe tap -x "$x_today" -y "$bar_y" --udid "$device"
+            clip bar_4_hold_feeding hold "$x_feed" "$bar_y" 1.2
+            clip bar_5_drag_today_to_growth axe swipe --start-x "$x_today" --start-y "$bar_y" --end-x "$x_growth" --end-y "$bar_y" --duration 1.5 --delta 6 --udid "$device"
+            clip bar_6_tap_today axe tap -x "$x_today" -y "$bar_y" --udid "$device"
+            clip menu_1_open axe tap -x "$x_add" -y "$bar_y" --udid "$device"
+            clip menu_2_close_with_plus axe tap -x "$x_add" -y "$bar_y" --udid "$device"
+            clip menu_3_open_again axe tap -x "$x_add" -y "$bar_y" --udid "$device"
+            clip menu_4_close_outside axe tap -x 201 -y 140 --udid "$device"
           else
             echo "::warning::AXe is not installed; skipping the bar and menu interactions"
+          fi
+
+          # Frame strips: find where each clip starts to move (ffmpeg scene
+          # score), then tile the frames after it, 1/30 s apart for the menu
+          # (whole screen) and 1/15 s apart for the bar (bottom of the screen).
+          # Read a strip left to right, top to bottom. A 4x slow-motion copy of
+          # each clip's moving part is kept too.
+          if command -v ffmpeg >/dev/null 2>&1; then
+            shopt -s nullglob
+            for f in "$out"/clip_*.mp4; do
+              base="${f%.mp4}"; name="$(basename "$base")"
+              t="$(ffmpeg -hide_banner -nostats -i "$f" -vf "scale=196:-2,select='gt(scene,0.003)',showinfo" -an -f null - 2>&1 \
+                | sed -n 's/.*pts_time:\([0-9.]*\).*/\1/p' | head -n 1)"
+              t="${t:-0.5}"
+              s="$(python3 -c "print(max(0.0, float('$t') - 0.1))")"
+              echo "$name: motion starts at ${t}s"
+              case "$name" in
+                clip_bar_*) vf="fps=15,crop=iw:ih*0.14:0:ih*0.86,scale=590:-2,tile=2x8:padding=6:margin=6" ;;
+                *) vf="fps=30,scale=196:-2,tile=8x3:padding=6:margin=6" ;;
+              esac
+              ffmpeg -hide_banner -loglevel error -y -ss "$s" -i "$f" -vf "$vf" -frames:v 1 "${base}_strip.png" || echo "::warning::strip failed for $name"
+              ffmpeg -hide_banner -loglevel error -y -ss "$s" -t 1.6 -i "$f" -vf "setpts=4*PTS,scale=590:-2" -an -c:v libx264 -pix_fmt yuv420p "${base}_slow4x.mp4" || echo "::warning::slow copy failed for $name"
+            done
+          else
+            echo "::warning::ffmpeg is not installed; no frame strips"
           fi
 
           xcrun simctl spawn "$device" log show --last 10m --style compact --predicate "process == \"Runner\"" > "$out/simulator-app.log" 2>/dev/null || true
