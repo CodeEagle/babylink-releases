@@ -452,6 +452,13 @@ jobs:
             x_today=66; x_feed=133; x_add=201; x_health=269; x_growth=336
             xcrun simctl openurl "$device" "babylink://app/scene/layout_today_chalk_ruler"
             sleep 3
+            # Visit each tab once before recording. A page's first render
+            # stalls the simulator's software renderer for a few hundred ms,
+            # which hid the lens travelling on the first tap to a new tab.
+            for x in "$x_feed" "$x_growth" "$x_health" "$x_today"; do
+              axe tap -x "$x" -y "$bar_y" --udid "$device" || true
+              sleep 2
+            done
             shot 20_bar_rest
             clip bar_1_tap_feeding axe tap -x "$x_feed" -y "$bar_y" --udid "$device"
             clip bar_2_tap_growth axe tap -x "$x_growth" -y "$bar_y" --udid "$device"
@@ -459,6 +466,8 @@ jobs:
             clip bar_4_hold_feeding hold "$x_feed" "$bar_y" 1.2
             clip bar_5_drag_today_to_growth axe swipe --start-x "$x_today" --start-y "$bar_y" --end-x "$x_growth" --end-y "$bar_y" --duration 1.5 --delta 6 --udid "$device"
             clip bar_6_tap_today axe tap -x "$x_today" -y "$bar_y" --udid "$device"
+            clip bar_7_tap_health axe tap -x "$x_health" -y "$bar_y" --udid "$device"
+            clip bar_8_tap_today axe tap -x "$x_today" -y "$bar_y" --udid "$device"
             clip menu_1_open axe tap -x "$x_add" -y "$bar_y" --udid "$device"
             clip menu_2_close_with_plus axe tap -x "$x_add" -y "$bar_y" --udid "$device"
             clip menu_3_open_again axe tap -x "$x_add" -y "$bar_y" --udid "$device"
@@ -482,7 +491,7 @@ jobs:
               s="$(python3 -c "print(max(0.0, float('$t') - 0.1))")"
               echo "$name: motion starts at ${t}s"
               case "$name" in
-                clip_bar_*) vf="fps=15,crop=iw:ih*0.14:0:ih*0.86,scale=590:-2,tile=2x8:padding=6:margin=6" ;;
+                clip_bar_*) vf="fps=24,crop=iw:ih*0.14:0:ih*0.86,scale=590:-2,tile=2x10:padding=6:margin=6" ;;
                 *) vf="fps=30,scale=196:-2,tile=8x3:padding=6:margin=6" ;;
               esac
               ffmpeg -hide_banner -loglevel error -y -ss "$s" -i "$f" -vf "$vf" -frames:v 1 "${base}_strip.png" || echo "::warning::strip failed for $name"
