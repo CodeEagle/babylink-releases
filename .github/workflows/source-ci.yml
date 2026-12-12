@@ -1,0 +1,373 @@
+name: BabyLink Source CI
+
+on:
+  push:
+    branches:
+      - main
+    paths:
+      - "source-target.json"
+      - ".github/workflows/source-ci.yml"
+      - "scripts/**"
+  workflow_dispatch:
+    inputs:
+      source_sha:
+        description: Exact lowercase 40-hex commit SHA in private BabyLink repository
+        required: true
+        type: string
+      source_branch:
+        description: Canonical branch name in private BabyLink repository
+        required: false
+        default: "main"
+        type: string
+      source_repository:
+        description: Optional owner/repo override (defaults to repository in source-target.json)
+        required: false
+        default: ""
+        type: string
+
+permissions:
+  contents: write
+
+concurrency:
+  group: babylink-source-ci-${{ github.ref }}
+  cancel-in-progress: true
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  js-and-ble-bumble:
+    name: PocketJS, Zero-Demo & BLE Bumble LocalLink
+    runs-on: ubuntu-24.04
+    env:
+      HAS_SSH_KEY: ${{ secrets.BABYLINK_SOURCE_KEY != '' }}
+      HAS_TOKEN: ${{ secrets.BABYLINK_SOURCE_TOKEN != '' }}
+    timeout-minutes: 20
+    steps:
+      - name: Checkout CI runner repository
+        uses: actions/checkout@v4
+        with:
+          path: ci-repo
+          persist-credentials: false
+
+      - name: Resolve target repository, SHA and validate credentials
+        id: resolve
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          INPUT_SHA: ${{ inputs.source_sha }}
+          INPUT_BRANCH: ${{ inputs.source_branch }}
+          INPUT_REPO: ${{ inputs.source_repository }}
+        run: |
+          set -euo pipefail
+          json_repo="$(python3 -c 'import json; d=json.load(open("ci-repo/source-target.json")); print(d.get("repository","CodeEagle/BabyLink"))')"
+          if [[ "$EVENT_NAME" == "workflow_dispatch" ]]; then
+            target_sha="$INPUT_SHA"
+            target_branch="${INPUT_BRANCH:-main}"
+            target_repo="${INPUT_REPO:-$json_repo}"
+          else
+            target_sha="$(python3 -c 'import json; d=json.load(open("ci-repo/source-target.json")); print(d.get("source_sha",""))')"
+            target_branch="$(python3 -c 'import json; d=json.load(open("ci-repo/source-target.json")); print(d.get("branch","main"))')"
+            target_repo="$json_repo"
+          fi
+          if [[ ! "$target_sha" =~ ^[0-9a-f]{40}$ ]]; then
+            echo "::error::Expected a lowercase 40-character hexadecimal source_sha, got: $target_sha"
+            exit 1
+          fi
+          if [[ "$HAS_SSH_KEY" != "true" && "$HAS_TOKEN" != "true" ]]; then
+            echo "::error::Missing repository secret BABYLINK_SOURCE_KEY or BABYLINK_SOURCE_TOKEN"
+            exit 1
+          fi
+          echo "target_repo=$target_repo" >> "$GITHUB_OUTPUT"
+          echo "target_sha=$target_sha" >> "$GITHUB_OUTPUT"
+          echo "target_branch=$target_branch" >> "$GITHUB_OUTPUT"
+
+      - name: Checkout private BabyLink via SSH Deploy Key
+        if: env.HAS_SSH_KEY == 'true'
+        uses: actions/checkout@v4
+        with:
+          repository: ${{ steps.resolve.outputs.target_repo }}
+          ref: ${{ steps.resolve.outputs.target_sha }}
+          path: babylink-source
+          ssh-key: ${{ secrets.BABYLINK_SOURCE_KEY }}
+          persist-credentials: false
+          show-progress: false
+          fetch-depth: 0
+
+      - name: Checkout private BabyLink via Read-Only Token
+        if: env.HAS_SSH_KEY != 'true' && env.HAS_TOKEN == 'true'
+        uses: actions/checkout@v4
+        with:
+          repository: ${{ steps.resolve.outputs.target_repo }}
+          ref: ${{ steps.resolve.outputs.target_sha }}
+          path: babylink-source
+          token: ${{ secrets.BABYLINK_SOURCE_TOKEN }}
+          persist-credentials: false
+          show-progress: false
+          fetch-depth: 0
+
+      - name: Verify checked-out commit SHA
+        working-directory: babylink-source
+        env:
+          SOURCE_SHA: ${{ steps.resolve.outputs.target_sha }}
+        run: |
+          set -euo pipefail
+          if [[ "$(git rev-parse --verify HEAD)" != "$SOURCE_SHA" ]]; then
+            echo "::error::Detached HEAD does not match requested source_sha ($SOURCE_SHA)"
+            exit 1
+          fi
+
+      - name: Setup Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: Setup Bun 1.3.9
+        uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: 1.3.9
+
+      - name: Setup Python 3.12 for Google Bumble
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Cache Google Bumble virtualenv
+        id: bumble-venv-cache
+        uses: actions/cache@v4
+        with:
+          path: babylink-source/.venv-bumble
+          key: venv-bumble-${{ runner.os }}-py3.12-0.0.236-${{ hashFiles('babylink-source/scripts/ble_bumble_peer_harness.py', 'babylink-source/scripts/ble_bumble_mesh_chaos.py') }}
+          restore-keys: |
+            venv-bumble-${{ runner.os }}-py3.12-
+
+      - name: Install Google Bumble BLE 5.0 stack
+        if: steps.bumble-venv-cache.outputs.cache-hit != 'true'
+        working-directory: babylink-source
+        run: |
+          python3 -m venv .venv-bumble
+          .venv-bumble/bin/pip install -U pip "bumble>=0.0.236"
+
+      - name: Install JS guest dependencies
+        working-directory: babylink-source/js
+        run: bun install --ignore-scripts
+
+      - name: Run PocketJS unit, TCA, i18n, Mesh & BLE suites
+        working-directory: babylink-source/js
+        run: bun run test
+
+      - name: Run Node.js security, EXIF scrubbing & edge suites
+        working-directory: babylink-source/js
+        run: bun run test:edge
+
+      - name: Run Cross-Stack BLE 5.0 & Google Bumble LocalLink strict gate
+        working-directory: babylink-source
+        env:
+          BABYLINK_PYTHON: ${{ github.workspace }}/babylink-source/.venv-bumble/bin/python
+          BABYLINK_REQUIRE_BUMBLE: "1"
+        run: |
+          python3 scripts/parse_ble_capture.py --selftest
+          bun run --cwd js test:ble:bumble:strict
+          bun run --cwd js test:ble:chaos:strict
+          .venv-bumble/bin/python scripts/ble_bumble_peer_harness.py --mode local-loopback
+
+      - name: Verify Zero-Demo production bytecode
+        working-directory: babylink-source
+        run: |
+          BABYLINK_STRIP_DEVTOOLS=1 bun --cwd js scripts/build.ts
+          bun test --cwd js tests/babylink_production_zero_demo.test.ts
+          python3 - <<'PY'
+          import pathlib, sys
+          qjbc = pathlib.Path("assets/app.qjbc").read_bytes()
+          if "小果果".encode("utf-8") in qjbc:
+              sys.stderr.write("ERROR: Demo data detected in assets/app.qjbc\n")
+              sys.exit(1)
+          print(f"Verified clean zero-demo assets/app.qjbc ({len(qjbc)} bytes)")
+          PY
+
+      - name: Wipe private checkout
+        if: always()
+        working-directory: ${{ github.workspace }}
+        run: rm -rf -- babylink-source
+
+  fastlane-check-all:
+    name: Fastlane check_all (macOS 15 + BLE Bumble Gate)
+    runs-on: macos-15
+    needs: js-and-ble-bumble
+    env:
+      HAS_SSH_KEY: ${{ secrets.BABYLINK_SOURCE_KEY != '' }}
+      HAS_TOKEN: ${{ secrets.BABYLINK_SOURCE_TOKEN != '' }}
+      RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+    timeout-minutes: 25
+    steps:
+      - name: Checkout CI runner repository
+        uses: actions/checkout@v4
+        with:
+          path: ci-repo
+          persist-credentials: true
+
+      - name: Resolve target repository, SHA and validate credentials
+        id: resolve
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          INPUT_SHA: ${{ inputs.source_sha }}
+          INPUT_BRANCH: ${{ inputs.source_branch }}
+          INPUT_REPO: ${{ inputs.source_repository }}
+        run: |
+          set -euo pipefail
+          json_repo="$(python3 -c 'import json; d=json.load(open("ci-repo/source-target.json")); print(d.get("repository","CodeEagle/BabyLink"))')"
+          if [[ "$EVENT_NAME" == "workflow_dispatch" ]]; then
+            target_sha="$INPUT_SHA"
+            target_branch="${INPUT_BRANCH:-main}"
+            target_repo="${INPUT_REPO:-$json_repo}"
+          else
+            target_sha="$(python3 -c 'import json; d=json.load(open("ci-repo/source-target.json")); print(d.get("source_sha",""))')"
+            target_branch="$(python3 -c 'import json; d=json.load(open("ci-repo/source-target.json")); print(d.get("branch","main"))')"
+            target_repo="$json_repo"
+          fi
+          if [[ ! "$target_sha" =~ ^[0-9a-f]{40}$ ]]; then
+            echo "::error::Expected a lowercase 40-character hexadecimal source_sha, got: $target_sha"
+            exit 1
+          fi
+          if [[ "$HAS_SSH_KEY" != "true" && "$HAS_TOKEN" != "true" ]]; then
+            echo "::error::Missing repository secret BABYLINK_SOURCE_KEY or BABYLINK_SOURCE_TOKEN"
+            exit 1
+          fi
+          echo "target_repo=$target_repo" >> "$GITHUB_OUTPUT"
+          echo "target_sha=$target_sha" >> "$GITHUB_OUTPUT"
+          echo "target_branch=$target_branch" >> "$GITHUB_OUTPUT"
+
+      - name: Checkout private BabyLink via SSH Deploy Key
+        if: env.HAS_SSH_KEY == 'true'
+        uses: actions/checkout@v4
+        with:
+          repository: ${{ steps.resolve.outputs.target_repo }}
+          ref: ${{ steps.resolve.outputs.target_sha }}
+          path: babylink-source
+          ssh-key: ${{ secrets.BABYLINK_SOURCE_KEY }}
+          persist-credentials: false
+          show-progress: false
+          fetch-depth: 0
+
+      - name: Checkout private BabyLink via Read-Only Token
+        if: env.HAS_SSH_KEY != 'true' && env.HAS_TOKEN == 'true'
+        uses: actions/checkout@v4
+        with:
+          repository: ${{ steps.resolve.outputs.target_repo }}
+          ref: ${{ steps.resolve.outputs.target_sha }}
+          path: babylink-source
+          token: ${{ secrets.BABYLINK_SOURCE_TOKEN }}
+          persist-credentials: false
+          show-progress: false
+          fetch-depth: 0
+
+      - name: Verify checked-out commit SHA
+        working-directory: babylink-source
+        env:
+          SOURCE_SHA: ${{ steps.resolve.outputs.target_sha }}
+        run: |
+          set -euo pipefail
+          if [[ "$(git rev-parse --verify HEAD)" != "$SOURCE_SHA" ]]; then
+            echo "::error::Detached HEAD does not match requested source_sha ($SOURCE_SHA)"
+            exit 1
+          fi
+
+      - name: Setup Bun 1.3.9
+        uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: 1.3.9
+
+      - name: Setup Python 3.12 & Google Bumble
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Prepare .venv-bumble on macOS Runner
+        working-directory: babylink-source
+        run: |
+          python3 -m venv .venv-bumble
+          .venv-bumble/bin/pip install -U pip "bumble>=0.0.236"
+
+      - name: Setup Ruby 3.3
+        uses: ruby/setup-ruby@v1
+        with:
+          ruby-version: "3.3"
+
+      - name: Install Fastlane Bundler dependencies
+        working-directory: babylink-source
+        run: bundle install --gemfile=fastlane/Gemfile
+
+      - name: Install JS dependencies & build Zero-Demo bytecode
+        working-directory: babylink-source
+        run: |
+          bun install --cwd js --ignore-scripts
+          BABYLINK_STRIP_DEVTOOLS=1 bun --cwd js scripts/build.ts
+
+      - name: Run Fastlane check_all (iOS/Android/macOS config + strict BLE LocalLink)
+        working-directory: babylink-source
+        env:
+          BABYLINK_PYTHON: ${{ github.workspace }}/babylink-source/.venv-bumble/bin/python
+          BABYLINK_REQUIRE_BUMBLE: "1"
+        run: bundle exec --gemfile=fastlane/Gemfile fastlane check_all
+
+      - name: Prepare CI report JSON
+        if: always()
+        env:
+          SOURCE_SHA: ${{ steps.resolve.outputs.target_sha }}
+          JOB_STATUS: ${{ job.status }}
+        run: |
+          python3 - <<'PY'
+          import json, os
+          status = "passed" if os.environ["JOB_STATUS"] == "success" else "failed"
+          report = {
+              "package": "BabyLink",
+              "status": status,
+              "stage": "all_gates_green" if status == "passed" else "failed",
+              "source_sha": os.environ["SOURCE_SHA"],
+              "run_url": os.environ["RUN_URL"],
+              "gates_verified": [
+                  "pocketjs_unit_tca_i18n_mesh_ble",
+                  "node_security_exif_edge_suites",
+                  "ble_bumble_locallink_and_chaos_strict",
+                  "zero_demo_qjbc_verification",
+                  "fastlane_check_all_macos15"
+              ]
+          }
+          with open(os.environ["RUNNER_TEMP"] + "/ci-report.json", "w") as f:
+              json.dump(report, f, indent=2)
+          PY
+
+      - name: Wipe private checkout BEFORE publishing CI status
+        if: always()
+        working-directory: ${{ github.workspace }}
+        run: |
+          rm -rf -- babylink-source
+          if [[ -f "$RUNNER_TEMP/ci-report.json" ]]; then
+            cd ci-repo
+            git checkout --orphan ci-status-tmp
+            git rm -rf . >/dev/null 2>&1 || true
+            cp "$RUNNER_TEMP/ci-report.json" latest.json
+            git config user.name "github-actions[bot]"
+            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+            git add latest.json
+            git commit -m "ci: verification report for ${{ github.run_id }}" >/dev/null 2>&1 || true
+            git push origin HEAD:refs/heads/ci-status --force >/dev/null 2>&1 || true
+          fi
+
+      - name: Write GitHub Actions Step Summary
+        if: success()
+        env:
+          SOURCE_SHA: ${{ steps.resolve.outputs.target_sha }}
+        run: |
+          SHORT_SHA="${SOURCE_SHA:0:7}"
+          cat >> "$GITHUB_STEP_SUMMARY" <<EOF
+          ## BabyLink 云端门禁全绿 (\`${SHORT_SHA}\`)
+
+          - **锁定源码提交**：\`${SOURCE_SHA}\`
+          - **已通过全部门禁**：
+            1. PocketJS 单元、TCA、i18n、Mesh 与 BLE  suites
+            2. Node.js 安全、EXIF 抹除与边界测试套件
+            3. Google Bumble LocalLink 严格闭环与 3 节点混沌重连校验
+            4. 零 Demo 生产态 \`assets/app.qjbc\` 字节码校验
+            5. \`fastlane check_all\` (macOS 15 + 严格 BLE LocalLink)
+          EOF
