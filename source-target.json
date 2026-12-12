@@ -1,7 +1,7 @@
 {
   "repository": "CodeEagle/BabyLink",
   "branch": "main",
-  "source_sha": "3ebc0952546000f957f9236c92a599fdcb50c680",
-  "note": "ci: verify self-contained JS deps, BLE Bumble LocalLink & Fastlane check_all",
-  "updated_at": "2026-12-12T07:31:59Z"
+  "source_sha": "0326503c90d280d9c6fb31a6b493c15297217708",
+  "note": "ci: fix vendored @pocket/* relative file deps for clean CI install",
+  "updated_at": "2026-12-12T07:33:37Z"
 }
