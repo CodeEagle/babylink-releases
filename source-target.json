@@ -1,7 +1,7 @@
 {
   "repository": "CodeEagle/BabyLink",
   "branch": "main",
-  "source_sha": "df4350004fcb77e98425bbe084b75281671f7196",
-  "note": "ci: add @pocketjs/framework CI fallback shim for clean runners",
-  "updated_at": "2026-12-12T07:36:25Z"
+  "source_sha": "58c32943f74572e85065d9eefd5ba3d8cd992914",
+  "note": "fix(test): make BLE Bumble fast-sync and 3-node chaos tests clock-deterministic",
+  "updated_at": "2026-12-12T07:39:50Z"
 }
