@@ -1,7 +1,7 @@
 {
   "repository": "CodeEagle/BabyLink",
-  "branch": "main",
-  "source_sha": "58c32943f74572e85065d9eefd5ba3d8cd992914",
-  "note": "fix(test): make BLE Bumble fast-sync and 3-node chaos tests clock-deterministic",
-  "updated_at": "2026-12-12T07:39:50Z"
+  "branch": "claude/liquid-glass-update",
+  "source_sha": "5d1f1606bd6c6de943cb901661d66020b603d420",
+  "note": "temporary: test BabyLink PR 1 (rolling milk figure); revert to main 58c3294 after the run",
+  "updated_at": "2026-12-12T08:40:00Z"
 }
