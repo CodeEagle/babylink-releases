@@ -211,10 +211,25 @@ jobs:
         if: env.HAS_POCKET_KEY == 'true'
         uses: dtolnay/rust-toolchain@stable
 
+      # Same order as pocket-releases' source CI. `npm run setup:source` puts
+      # node_modules/.bin first on PATH, where npm's bun package is only an
+      # install-script placeholder under --ignore-scripts (spawn ENOEXEC).
       - name: Build Pocket guest toolchain from source
         if: env.HAS_POCKET_KEY == 'true'
         working-directory: pocket-source/sdk
-        run: npm run setup:source
+        run: |
+          set -euo pipefail
+          python3 scripts/prepare_upstream.py
+          bun install --frozen-lockfile --cwd .cache/pocketjs
+          npm install --ignore-scripts --legacy-peer-deps --no-audit --no-fund
+          cargo build --locked --release --manifest-path native/Cargo.toml --bin pocketjs_bytecode
+          bin="$PWD/native/target/release/pocketjs_bytecode"
+          test -x "$bin"
+          {
+            echo "POCKET_BYTECODE_BIN=$bin"
+            echo "POCKET_BUN=$(command -v bun)"
+            echo "POCKET_SOURCE_BUILD=1"
+          } >> "$GITHUB_ENV"
 
       - name: Rebuild BabyLink guest bytecode (dev mode, keeps scene deep links)
         if: env.HAS_POCKET_KEY == 'true'
