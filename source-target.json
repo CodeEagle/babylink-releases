@@ -1,7 +1,7 @@
 {
   "repository": "CodeEagle/BabyLink",
   "branch": "main",
-  "source_sha": "0326503c90d280d9c6fb31a6b493c15297217708",
-  "note": "ci: fix vendored @pocket/* relative file deps for clean CI install",
-  "updated_at": "2026-12-12T07:33:37Z"
+  "source_sha": "df4350004fcb77e98425bbe084b75281671f7196",
+  "note": "ci: add @pocketjs/framework CI fallback shim for clean runners",
+  "updated_at": "2026-12-12T07:36:25Z"
 }
