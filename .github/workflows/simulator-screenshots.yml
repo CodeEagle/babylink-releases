@@ -8,9 +8,9 @@ name: BabyLink Simulator Screenshots
 # recording) as a short-lived artifact.
 #
 # When POCKET_SOURCE_SSH_KEY (read-only deploy key on PocketFlutter/Pocket) is
-# set, the guest is rebuilt in dev mode with the private Pocket toolchain at the
-# open SDK's upstreamRevision, so the bytecode ABI matches the open SDK runtime
-# and the scene deep links work. Without it the run uses the assets/app.qjbc the
+# set, the guest is rebuilt in dev mode with the private Pocket toolchain (Pocket
+# main, or pocket_guest_ref in screenshot-target.json), so the scene deep links
+# work; a check then makes sure its bytecode ABI matches the open SDK runtime. Without it the run uses the assets/app.qjbc the
 # BabyLink commit contains.
 #
 # Starts when screenshot-target.json changes on main, or from the Actions tab.
@@ -166,16 +166,19 @@ jobs:
           echo "FPKIT_LINK=$fpkit" >> "$GITHUB_ENV"
           echo "Pocket Flutter Open SDK at $(git -C pocket-open-sdk rev-parse HEAD)"
 
-      - name: Read open SDK upstream revision
+      # The open SDK manifest's upstreamRevision is not a commit in
+      # PocketFlutter/Pocket's history, so the guest toolchain comes from Pocket
+      # main unless screenshot-target.json names pocket_guest_ref.
+      - name: Pick Pocket revision for the guest toolchain
         id: opensdk
         run: |
           set -euo pipefail
-          rev="$(python3 -c 'import json; print(json.load(open("pocket-open-sdk/manifest.json"))["upstreamRevision"])')"
-          [[ "$rev" =~ ^[0-9a-f]{40}$ ]] || { echo "::error::Bad upstreamRevision in open SDK manifest: $rev"; exit 1; }
-          echo "upstream=$rev" >> "$GITHUB_OUTPUT"
-          echo "Pocket private key available: $HAS_POCKET_KEY"
+          ref="$(python3 -c 'import json; print(json.load(open("ci-repo/screenshot-target.json")).get("pocket_guest_ref","main"))' 2>/dev/null || echo main)"
+          [[ "$ref" =~ ^[A-Za-z0-9._/-]+$ ]] || { echo "::error::Bad pocket_guest_ref: $ref"; exit 1; }
+          echo "upstream=$ref" >> "$GITHUB_OUTPUT"
+          echo "Pocket private key available: $HAS_POCKET_KEY; guest toolchain ref: $ref"
 
-      - name: Checkout private Pocket at the open SDK's upstream revision
+      - name: Checkout private Pocket for the guest toolchain
         if: env.HAS_POCKET_KEY == 'true'
         uses: actions/checkout@v4
         with:
