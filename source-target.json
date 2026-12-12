@@ -1,7 +1,7 @@
 {
   "repository": "CodeEagle/BabyLink",
   "branch": "main",
-  "source_sha": "744c8731c2676b4ab93eaf61266b68cdfde35afb",
-  "note": "BabyLink: PocketJS + Zero-Demo bytecode + Google Bumble BLE 5.0 + Fastlane check_all public CI",
-  "updated_at": "2026-12-12T07:29:19Z"
+  "source_sha": "3ebc0952546000f957f9236c92a599fdcb50c680",
+  "note": "ci: verify self-contained JS deps, BLE Bumble LocalLink & Fastlane check_all",
+  "updated_at": "2026-12-12T07:31:59Z"
 }
