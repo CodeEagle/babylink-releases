@@ -242,6 +242,39 @@ jobs:
           bun run build:system
           ls -l ../assets/app.qjbc ../assets/app.pak
 
+      - name: Bundle the guest's external images as Flutter assets
+        if: env.HAS_POCKET_KEY == 'true'
+        working-directory: babylink-source
+        run: |
+          set -euo pipefail
+          # The newer Pocket guest build writes images as external references
+          # instead of baking them into app.pak, so the host loads them from the
+          # Flutter bundle next to each pak. Copy them there for this CI build only.
+          for d in js/assets/*/; do
+            name="$(basename "$d")"
+            [[ "$name" == "svg" ]] && continue
+            find "$d" -name '*.png' -print -quit | grep -q . || continue
+            mkdir -p "assets/$name"
+            cp -R "$d." "assets/$name/"
+          done
+          for appdir in js/apps/*/; do
+            app="$(basename "$appdir")"
+            [[ -d "${appdir}assets" && -d "assets/apps/$app" ]] || continue
+            cp -R "${appdir}assets/." "assets/apps/$app/"
+          done
+          python3 - <<'PY2'
+          import os, re
+          dirs = sorted({os.path.dirname(os.path.join(root, f)) for root, _, files in os.walk("assets")
+                         for f in files if f.endswith(".png") and not root.startswith("assets/icons")})
+          text = open("pubspec.yaml").read()
+          have = set(re.findall(r"^    - (\S+)$", text, re.M))
+          add = [f"    - {d}/" for d in dirs if f"{d}/" not in have]
+          text = re.sub(r"^(  assets:\n)", lambda m: m.group(1) + "".join(l + "\n" for l in add), text, count=1, flags=re.M)
+          open("pubspec.yaml", "w").write(text)
+          print(f"added {len(add)} asset folders to pubspec.yaml")
+          PY2
+          find assets -name '*.png' | wc -l
+
       - name: Check guest bytecode matches the open SDK runtime
         run: |
           set -euo pipefail
@@ -317,6 +350,13 @@ jobs:
           pick = next((d for d in rows if d["name"].startswith("iPhone 16 Pro")), None) or next((d for d in rows if d["name"].startswith("iPhone")), None)
           print(pick["udid"] if pick else "")')"
           [[ -n "$device" ]] || { echo "::error::No iPhone simulator available"; exit 1; }
+          # Pre-approve the babylink:// scheme so `simctl openurl` does not stop
+          # at the "Open in BabyLink?" prompt.
+          approvals="$HOME/Library/Developer/CoreSimulator/Devices/$device/data/Library/Preferences/com.apple.launchservices.schemeapproval.plist"
+          mkdir -p "$(dirname "$approvals")"
+          [[ -f "$approvals" ]] || plutil -create xml1 "$approvals"
+          plutil -replace 'com\.apple\.CoreSimulator\.CoreSimulatorBridge-->babylink' -string "$bundle_id" "$approvals"
+          plutil -p "$approvals"
           xcrun simctl boot "$device"
           xcrun simctl bootstatus "$device" -b
           xcrun simctl status_bar "$device" override --time "9:41" --batteryState charged --batteryLevel 100 --cellularBars 4 --wifiBars 3 || true
@@ -352,6 +392,9 @@ jobs:
 
           xcrun simctl spawn "$device" log show --last 10m --style compact --predicate "process == \"Runner\"" > "$out/simulator-app.log" 2>/dev/null || true
           ls -l "$out"
+          echo "Screenshot fingerprints (identical hashes mean the screen did not change):"
+          (cd "$out" && shasum -a 1 *.png)
+          grep -E "Initial Pocket image resources|Unable to load Pocket image|Pocket 运行异常" "$out/simulator-app.log" | head -n 20 || true
           echo "dir=$out" >> "$GITHUB_OUTPUT"
 
       - name: Upload screenshots
