@@ -486,7 +486,7 @@ jobs:
             for f in "$out"/clip_*.mp4; do
               base="${f%.mp4}"; name="$(basename "$base")"
               t="$(ffmpeg -hide_banner -nostats -i "$f" -vf "scale=196:-2,select='gt(scene,0.003)',showinfo" -an -f null - 2>&1 \
-                | sed -n 's/.*pts_time:\([0-9.]*\).*/\1/p' | head -n 1)"
+                | sed -n 's/.*pts_time:\([0-9.]*\).*/\1/p' | awk '$1 > 0.5' | head -n 1)"
               t="${t:-0.5}"
               s="$(python3 -c "print(max(0.0, float('$t') - 0.1))")"
               echo "$name: motion starts at ${t}s"
