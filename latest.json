@@ -1,0 +1,14 @@
+{
+  "package": "BabyLink",
+  "status": "passed",
+  "stage": "all_gates_green",
+  "source_sha": "58c32943f74572e85065d9eefd5ba3d8cd992914",
+  "run_url": "https://github.com/CodeEagle/babylink-releases/actions/runs/48955013701",
+  "gates_verified": [
+    "pocketjs_unit_tca_i18n_mesh_ble",
+    "node_security_exif_edge_suites",
+    "ble_bumble_locallink_and_chaos_strict",
+    "zero_demo_qjbc_verification",
+    "fastlane_check_all_macos15"
+  ]
+}
