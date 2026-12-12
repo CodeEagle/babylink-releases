@@ -4,6 +4,6 @@
   "source_sha": "5d1f1606bd6c6de943cb901661d66020b603d420",
   "pocket_ref": "v0.1.46",
   "scenes": "",
-  "note": "Simulator screenshots of BabyLink PR 1 against the public Pocket Flutter Open SDK v0.1.46",
-  "updated_at": "2026-12-12T09:55:00Z"
+  "note": "Simulator screenshots of BabyLink PR 1: host from open SDK v0.1.46, guest rebuilt with Pocket at its upstream revision",
+  "updated_at": "2026-12-12T10:00:00Z"
 }

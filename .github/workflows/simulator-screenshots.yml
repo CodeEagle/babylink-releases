@@ -7,9 +7,11 @@ name: BabyLink Simulator Screenshots
 # (babylink://app/scene/<id>) and uploads the screenshots (plus one screen
 # recording) as a short-lived artifact.
 #
-# The guest is NOT rebuilt here: the open SDK ships no guest toolchain, so the
-# screenshots show whatever assets/app.qjbc the BabyLink commit contains. Run
-# `bun run build:system` in BabyLink's js/ and commit assets/ to see new guest UI.
+# When POCKET_SOURCE_SSH_KEY (read-only deploy key on PocketFlutter/Pocket) is
+# set, the guest is rebuilt in dev mode with the private Pocket toolchain at the
+# open SDK's upstreamRevision, so the bytecode ABI matches the open SDK runtime
+# and the scene deep links work. Without it the run uses the assets/app.qjbc the
+# BabyLink commit contains.
 #
 # Starts when screenshot-target.json changes on main, or from the Actions tab.
 # Needs BABYLINK_SOURCE_KEY (deploy key) or BABYLINK_SOURCE_TOKEN for CodeEagle/BabyLink.
@@ -56,6 +58,7 @@ jobs:
     env:
       HAS_SSH_KEY: ${{ secrets.BABYLINK_SOURCE_KEY != '' }}
       HAS_TOKEN: ${{ secrets.BABYLINK_SOURCE_TOKEN != '' }}
+      HAS_POCKET_KEY: ${{ secrets.POCKET_SOURCE_SSH_KEY != '' }}
     steps:
       - name: Checkout CI runner repository
         uses: actions/checkout@v4
@@ -163,7 +166,65 @@ jobs:
           echo "FPKIT_LINK=$fpkit" >> "$GITHUB_ENV"
           echo "Pocket Flutter Open SDK at $(git -C pocket-open-sdk rev-parse HEAD)"
 
-      - name: Check committed guest bytecode matches the open SDK runtime
+      - name: Read open SDK upstream revision
+        id: opensdk
+        run: |
+          set -euo pipefail
+          rev="$(python3 -c 'import json; print(json.load(open("pocket-open-sdk/manifest.json"))["upstreamRevision"])')"
+          [[ "$rev" =~ ^[0-9a-f]{40}$ ]] || { echo "::error::Bad upstreamRevision in open SDK manifest: $rev"; exit 1; }
+          echo "upstream=$rev" >> "$GITHUB_OUTPUT"
+          echo "Pocket private key available: $HAS_POCKET_KEY"
+
+      - name: Checkout private Pocket at the open SDK's upstream revision
+        if: env.HAS_POCKET_KEY == 'true'
+        uses: actions/checkout@v4
+        with:
+          repository: PocketFlutter/Pocket
+          ref: ${{ steps.opensdk.outputs.upstream }}
+          path: pocket-source
+          ssh-key: ${{ secrets.POCKET_SOURCE_SSH_KEY }}
+          persist-credentials: false
+          show-progress: false
+
+      - name: Setup Node.js 24
+        if: env.HAS_POCKET_KEY == 'true'
+        uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+
+      - name: Setup Bun 1.3.9
+        if: env.HAS_POCKET_KEY == 'true'
+        uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: 1.3.9
+
+      - name: Setup Python 3.12
+        if: env.HAS_POCKET_KEY == 'true'
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Setup Rust
+        if: env.HAS_POCKET_KEY == 'true'
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Build Pocket guest toolchain from source
+        if: env.HAS_POCKET_KEY == 'true'
+        working-directory: pocket-source/sdk
+        run: npm run setup:source
+
+      - name: Rebuild BabyLink guest bytecode (dev mode, keeps scene deep links)
+        if: env.HAS_POCKET_KEY == 'true'
+        working-directory: babylink-source/js
+        env:
+          POCKET_SDK_PATH: ${{ github.workspace }}/pocket-source/sdk
+        run: |
+          set -euo pipefail
+          bun install --ignore-scripts --no-frozen-lockfile
+          bun run build:system
+          ls -l ../assets/app.qjbc ../assets/app.pak
+
+      - name: Check guest bytecode matches the open SDK runtime
         run: |
           set -euo pipefail
           python3 - <<'PY'
@@ -172,9 +233,9 @@ jobs:
           guest = json.load(open("babylink-source/assets/app.bytecode.json"))
           want, have = sdk.get("bytecodeAbi"), guest.get("runtimeAbi")
           print(f"open SDK {sdk.get('sdkVersion')} bytecodeAbi: {want}")
-          print(f"committed guest runtimeAbi: {have}")
+          print(f"guest runtimeAbi: {have}")
           if want != have:
-              print(f"::error::Committed assets/app.qjbc ABI does not match the open SDK runtime")
+              print("::error::Guest bytecode ABI does not match the open SDK runtime")
               sys.exit(1)
           PY
 
@@ -201,7 +262,23 @@ jobs:
           set -euo pipefail
           flutter --version
           flutter pub get
-          flutter build ios --simulator --debug --no-codesign
+          # Configure with Flutter, then build arm64 only: the open SDK's
+          # xcframework has no x86_64 simulator slice and pocket_archive's 7zip
+          # sources need x86 intrinsics headers when built for x86_64.
+          flutter build ios --simulator --debug --no-codesign --config-only
+          xcodebuild \
+            -workspace ios/Runner.xcworkspace \
+            -scheme Runner \
+            -configuration Debug \
+            -sdk iphonesimulator \
+            -destination 'generic/platform=iOS Simulator' \
+            -derivedDataPath build/dd \
+            ARCHS=arm64 EXCLUDED_ARCHS=x86_64 ONLY_ACTIVE_ARCH=NO \
+            CODE_SIGNING_ALLOWED=NO \
+            build | tail -n 80
+          mkdir -p build/ios/iphonesimulator
+          rm -rf build/ios/iphonesimulator/Runner.app
+          cp -R build/dd/Build/Products/Debug-iphonesimulator/Runner.app build/ios/iphonesimulator/
           ls -d build/ios/iphonesimulator/*.app
 
       - name: Boot simulator, open each scene and take screenshots
@@ -274,6 +351,7 @@ jobs:
         run: |
           rm -rf -- babylink-source
           rm -rf -- pocket-open-sdk
+          rm -rf -- pocket-source
           if [[ -n "${FPKIT_LINK:-}" ]]; then
             rm -f -- "$FPKIT_LINK/pocket"
             rmdir -- "$FPKIT_LINK" 2>/dev/null || true
