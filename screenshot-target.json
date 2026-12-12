@@ -1,10 +1,10 @@
 {
   "repository": "CodeEagle/BabyLink",
   "branch": "claude/liquid-glass-update",
-  "source_sha": "f2671624ca552513bda2aa90bd6dddf329f348bb",
+  "source_sha": "77ed0e96ca2866c100dae5113541d64b93d8810e",
   "pocket_ref": "v0.1.46",
   "scenes": "",
-  "note": "BabyLink PR 1 at f267162 with Pocket PR 80 shader: one clip per bar and Quick Add gesture, frame strips and 4x slow copies in the release",
-  "updated_at": "2026-12-12T20:58:00+08:00",
+  "note": "BabyLink PR 1 at 77ed0e9 with Pocket PR 80 shader: lens travels on tap, Quick Add first throw at real size",
+  "updated_at": "2026-12-12T21:22:00+08:00",
   "pocket_guest_ref": "claude/liquid-glass-3.4.8"
 }
