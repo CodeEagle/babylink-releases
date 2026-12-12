@@ -4,7 +4,7 @@
   "source_sha": "8b0907ea520fc257fbc6c5effc2668c979390880",
   "pocket_ref": "v0.1.46",
   "scenes": "",
-  "note": "BabyLink PR 1 at 8b0907e: bundle guest images as Flutter assets and pre-approve the babylink scheme",
-  "updated_at": "2026-12-12T11:40:00+08:00",
+  "note": "BabyLink PR 1 at 8b0907e: record bar and Quick Add interactions, publish to a release",
+  "updated_at": "2026-12-12T20:40:00+08:00",
   "pocket_guest_ref": "main"
 }

@@ -40,7 +40,8 @@ on:
         type: string
 
 permissions:
-  contents: read
+  # write: the screenshots and videos are published as a GitHub release.
+  contents: write
 
 concurrency:
   group: babylink-simulator-screenshots-${{ github.ref }}
@@ -332,6 +333,12 @@ jobs:
           cp -R build/dd/Build/Products/Debug-iphonesimulator/Runner.app build/ios/iphonesimulator/
           ls -d build/ios/iphonesimulator/*.app
 
+      - name: Install AXe (simulator taps and drags)
+        continue-on-error: true
+        run: |
+          brew install cameroncooke/axe/axe
+          axe --version
+
       - name: Boot simulator, open each scene and take screenshots
         id: shots
         working-directory: babylink-source
@@ -390,6 +397,57 @@ jobs:
           kill -INT "$rec_pid" || true
           wait "$rec_pid" || true
 
+          # Interactions: real taps and drags on the bottom bar and the Quick Add
+          # menu, recorded on video, so the glass lens and the menu's opening and
+          # closing can be seen moving. Points are iPhone 16 Pro logical points.
+          if command -v axe >/dev/null 2>&1; then
+            shot() { xcrun simctl io "$device" screenshot "$out/$1.png" >/dev/null 2>&1 || true; }
+            bar_y=800
+            x_today=66; x_feed=133; x_add=201; x_health=269; x_growth=336
+            xcrun simctl openurl "$device" "babylink://app/scene/layout_today_chalk_ruler"
+            sleep 3
+            axe describe-ui --udid "$device" > "$out/ui-tree.json" 2>&1 || true
+            head -c 4000 "$out/ui-tree.json" || true
+            echo
+            xcrun simctl io "$device" recordVideo --codec=h264 --force "$out/interactions.mp4" &
+            rec_pid=$!
+            sleep 1.5
+            shot 20_bar_rest
+            echo "tap Feeding"; axe tap -x "$x_feed" -y "$bar_y" --udid "$device" || true
+            sleep 0.12; shot 21_bar_tap_feeding_t0.12s
+            sleep 1.5; shot 22_bar_feeding_selected
+            echo "tap Today"; axe tap -x "$x_today" -y "$bar_y" --udid "$device" || true
+            sleep 1.5
+            echo "hold Feeding"; axe touch -x "$x_feed" -y "$bar_y" --down --up --delay 1.5 --udid "$device" &
+            touch_pid=$!
+            sleep 0.7; shot 23_bar_hold_feeding
+            wait "$touch_pid" || true
+            sleep 1.2
+            echo "drag Today to Growth"; axe draw "$x_today,$bar_y" "$x_growth,$bar_y" --duration 2.0 --udid "$device" &
+            drag_pid=$!
+            sleep 1.0; shot 24_bar_drag_midway
+            wait "$drag_pid" || true
+            sleep 1.5; shot 25_bar_after_drag
+            echo "tap Today"; axe tap -x "$x_today" -y "$bar_y" --udid "$device" || true
+            sleep 1.5
+            echo "open Quick Add"; axe tap -x "$x_add" -y "$bar_y" --udid "$device" || true
+            sleep 0.1; shot 26_menu_open_t0.1s
+            sleep 0.2; shot 27_menu_open_t0.3s
+            sleep 1.5; shot 28_menu_open
+            echo "close Quick Add"; axe tap -x "$x_add" -y "$bar_y" --udid "$device" || true
+            sleep 0.1; shot 29_menu_close_t0.1s
+            sleep 1.5; shot 30_menu_closed
+            echo "open Quick Add again, close by tapping outside"
+            axe tap -x "$x_add" -y "$bar_y" --udid "$device" || true
+            sleep 1.5
+            axe tap -x 201 -y 140 --udid "$device" || true
+            sleep 1.5; shot 31_menu_closed_outside
+            kill -INT "$rec_pid" || true
+            wait "$rec_pid" || true
+          else
+            echo "::warning::AXe is not installed; skipping the bar and menu interactions"
+          fi
+
           xcrun simctl spawn "$device" log show --last 10m --style compact --predicate "process == \"Runner\"" > "$out/simulator-app.log" 2>/dev/null || true
           ls -l "$out"
           echo "Screenshot fingerprints (identical hashes mean the screen did not change):"
@@ -405,6 +463,25 @@ jobs:
           path: ${{ steps.shots.outputs.dir }}
           retention-days: 3
           if-no-files-found: error
+
+      - name: Publish screenshots and videos as a GitHub release
+        if: always() && steps.shots.outputs.dir != ''
+        env:
+          GH_TOKEN: ${{ github.token }}
+          DIR: ${{ steps.shots.outputs.dir }}
+          TARGET_SHA: ${{ steps.resolve.outputs.target_sha }}
+        run: |
+          set -euo pipefail
+          tag="screens-${TARGET_SHA:0:7}-run${GITHUB_RUN_NUMBER}"
+          shopt -s nullglob
+          files=("$DIR"/*.png "$DIR"/*.mp4)
+          gh release create "$tag" "${files[@]}" \
+            --repo "$GITHUB_REPOSITORY" \
+            --target "$GITHUB_SHA" \
+            --prerelease --latest=false \
+            --title "BabyLink simulator screenshots ${TARGET_SHA:0:7} (run ${GITHUB_RUN_NUMBER})" \
+            --notes "Simulator screenshots and videos of BabyLink at ${TARGET_SHA}, from run ${GITHUB_RUN_ID}."
+          echo "Published release $tag with ${#files[@]} files"
 
       - name: Wipe private checkouts
         if: always()
