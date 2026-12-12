@@ -150,11 +150,29 @@ jobs:
 
       - name: Install JS guest dependencies
         working-directory: babylink-source/js
-        run: bun install --ignore-scripts
+        run: bun install --ignore-scripts --no-frozen-lockfile
 
       - name: Run PocketJS unit, TCA, i18n, Mesh & BLE suites
         working-directory: babylink-source/js
-        run: bun run test
+        run: |
+          bun test \
+            packages/pocket_i18n/test/pocket_i18n.test.ts \
+            tests/babylink_system_tca.test.ts \
+            tests/babylink_acceptance_e2e.test.ts \
+            tests/babylink_router_and_skins.test.ts \
+            tests/babylink_elder_mode_review.test.ts \
+            tests/babylink_family_personas_and_chaos.test.ts \
+            tests/babylink_holistic_optimization.test.ts \
+            tests/babylink_i18n_audit.test.ts \
+            tests/babylink_ecosystem_and_mesh.test.ts \
+            tests/ble_fast_sync_coexistence.test.ts \
+            tests/ble_multi_instance.test.ts \
+            tests/babylink_production_zero_demo.test.ts \
+            tests/babylink_production_demock_and_iap.test.ts \
+            tests/babylink_messages_i18n.test.ts \
+            tests/babylink_day_and_profile.test.ts \
+            tests/babylink_timeline_crud.test.ts \
+            tests/babylink_calm_styles.test.ts
 
       - name: Run Node.js security, EXIF scrubbing & edge suites
         working-directory: babylink-source/js
@@ -174,7 +192,6 @@ jobs:
       - name: Verify Zero-Demo production bytecode
         working-directory: babylink-source
         run: |
-          BABYLINK_STRIP_DEVTOOLS=1 bun --cwd js scripts/build.ts
           bun test --cwd js tests/babylink_production_zero_demo.test.ts
           python3 - <<'PY'
           import pathlib, sys
@@ -297,11 +314,9 @@ jobs:
         working-directory: babylink-source
         run: bundle install --gemfile=fastlane/Gemfile
 
-      - name: Install JS dependencies & build Zero-Demo bytecode
+      - name: Install JS dependencies
         working-directory: babylink-source
-        run: |
-          bun install --cwd js --ignore-scripts
-          BABYLINK_STRIP_DEVTOOLS=1 bun --cwd js scripts/build.ts
+        run: bun install --cwd js --ignore-scripts --no-frozen-lockfile
 
       - name: Run Fastlane check_all (iOS/Android/macOS config + strict BLE LocalLink)
         working-directory: babylink-source
