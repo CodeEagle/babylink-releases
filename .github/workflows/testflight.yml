@@ -49,7 +49,9 @@ defaults:
 jobs:
   testflight:
     name: Build and upload to TestFlight
-    runs-on: macos-15
+    # Icon Composer (.icon) app icons only render reliably on a macOS 26 host;
+    # on macos-15 actool's icon export exits with status 255.
+    runs-on: macos-26
     timeout-minutes: 90
     env:
       HAS_SSH_KEY: ${{ secrets.BABYLINK_SOURCE_KEY != '' }}
@@ -331,25 +333,32 @@ jobs:
         run: |
           set -euo pipefail
           xcodebuild -version
-          set -o pipefail
-          xcodebuild \
-            -workspace ios/Runner.xcworkspace \
-            -scheme Runner \
-            -configuration Release \
-            -sdk iphoneos \
-            -destination 'generic/platform=iOS' \
-            -archivePath "$RUNNER_TEMP/BabyLink.xcarchive" \
-            -allowProvisioningUpdates \
-            -authenticationKeyPath "$ASC_KEY_PATH" \
-            -authenticationKeyID "$ASC_KEY_ID" \
-            -authenticationKeyIssuerID "$ASC_ISSUER_ID" \
-            DEVELOPMENT_TEAM="$APPLE_TEAM_ID" \
-            STRIP_STYLE=non-global \
-            SUPPORTS_MACCATALYST=NO \
-            SUPPORTS_MAC_DESIGNED_FOR_IPHONE_IPAD=NO \
-            DERIVE_MACCATALYST_PRODUCT_BUNDLE_IDENTIFIER=NO \
-            archive 2>&1 | tee "$RUNNER_TEMP/archive.log" | grep -E "error:|warning: .*sign|Signing|ARCHIVE|\*\*" || true
-          test -d "$RUNNER_TEMP/BabyLink.xcarchive/Products/Applications" || { tail -n 120 "$RUNNER_TEMP/archive.log"; exit 1; }
+          archive() {
+            xcodebuild \
+              -workspace ios/Runner.xcworkspace \
+              -scheme Runner \
+              -configuration Release \
+              -sdk iphoneos \
+              -destination 'generic/platform=iOS' \
+              -archivePath "$RUNNER_TEMP/BabyLink.xcarchive" \
+              -allowProvisioningUpdates \
+              -authenticationKeyPath "$ASC_KEY_PATH" \
+              -authenticationKeyID "$ASC_KEY_ID" \
+              -authenticationKeyIssuerID "$ASC_ISSUER_ID" \
+              DEVELOPMENT_TEAM="$APPLE_TEAM_ID" \
+              archive > "$RUNNER_TEMP/archive.log" 2>&1
+          }
+          # actool's asset catalog agent sometimes drops its connection on CI
+          # runners; a fresh attempt usually gets through.
+          for attempt in 1 2 3; do
+            rm -rf "$RUNNER_TEMP/BabyLink.xcarchive"
+            if archive; then break; fi
+            echo "::warning::Archive attempt $attempt failed"
+            grep -E "error:|warning: Icon|\*\* ARCHIVE|^\s+(CompileAssetCatalog|CodeSign|ProcessProductPackaging|Ld|SwiftCompile|CompileC) " "$RUNNER_TEMP/archive.log" | cut -c1-300 | tail -n 30 || true
+            if [[ $attempt == 3 ]] || ! grep -q "CompileAssetCatalog\|AssetCatalogAgent" "$RUNNER_TEMP/archive.log"; then exit 1; fi
+          done
+          grep -E "Signing Identity|Provisioning Profile|\*\* ARCHIVE" "$RUNNER_TEMP/archive.log" | sort -u | cut -c1-200 || true
+          test -d "$RUNNER_TEMP/BabyLink.xcarchive/Products/Applications"
 
       - name: Export and upload to App Store Connect
         working-directory: babylink-source
