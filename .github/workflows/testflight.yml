@@ -49,8 +49,8 @@ defaults:
 jobs:
   testflight:
     name: Build and upload to TestFlight
-    # Icon Composer (.icon) app icons only render reliably on a macOS 26 host.
-    runs-on: macos-26
+    # GitHub's Xcode 27 image: macOS 27 with the Xcode 27 toolchain.
+    runs-on: xcode-27
     timeout-minutes: 90
     env:
       HAS_SSH_KEY: ${{ secrets.BABYLINK_SOURCE_KEY != '' }}
@@ -268,16 +268,14 @@ jobs:
               sys.exit(1)
           PY
 
-      # Xcode 26.5 and later crash in actool on Icon Composer (.icon) icons
-      # ("attempt to insert nil object"), and on macos-15 the icon export fails.
-      # So build on macos-26 with the newest installed Xcode before 26.5.
-      - name: Select Xcode for the Icon Composer app icon
+      - name: Select the newest Xcode 27
         run: |
           set -euo pipefail
+          sw_vers
           ls -d /Applications/Xcode_*.app | sed 's|/Applications/||'
-          pick="$(ls -d /Applications/Xcode_26.*.app | sed -E 's|.*/Xcode_([0-9.]+)\.app|\1|' \
-            | awk -F. '$1 == 26 && $2 >= 3 && $2 < 5' | sort -t. -k1,1n -k2,2n -k3,3n | tail -n 1)"
-          [[ -n "$pick" ]] || { echo "::error::No Xcode 26.3 or 26.4 on this runner"; exit 1; }
+          pick="$(ls -d /Applications/Xcode_27*.app | sed -E 's|.*/Xcode_([0-9.]+)\.app|\1|' \
+            | sort -t. -k1,1n -k2,2n -k3,3n | tail -n 1)"
+          [[ -n "$pick" ]] || { echo "::error::No Xcode 27 on this runner"; exit 1; }
           sudo xcode-select -s "/Applications/Xcode_${pick}.app"
           echo "DEVELOPER_DIR=/Applications/Xcode_${pick}.app/Contents/Developer" >> "$GITHUB_ENV"
           xcodebuild -version

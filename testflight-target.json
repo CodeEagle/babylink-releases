@@ -3,6 +3,6 @@
   "source_sha": "61b59623ce423681158d2047cf76b97347f7f5cc",
   "pocket_ref": "v0.1.46",
   "pocket_guest_ref": "main",
-  "note": "TestFlight build of BabyLink main after the liquid glass restyle, with APP_STORE_KEY set",
-  "updated_at": "2026-12-13T01:22:48Z"
+  "note": "TestFlight build of BabyLink main on macOS 27 with Xcode 27",
+  "updated_at": "2026-12-13T01:33:52Z"
 }
