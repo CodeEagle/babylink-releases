@@ -336,6 +336,64 @@ jobs:
           xcodegen generate --spec project.yml
           pod install --no-repo-update || pod install --repo-update
 
+      # The archive's actool step has crashed on BabyLink's Icon Composer icon
+      # (ios/Runner/AppIcon.icon). Compile the icon alone first, along with a few
+      # simplified copies to show which part trips actool. If the real icon
+      # fails, this CI build uses the PNG AppIcon.appiconset that sits beside it.
+      - name: Check the Icon Composer app icon
+        working-directory: babylink-source/ios
+        run: |
+          set -euo pipefail
+          icon=Runner/AppIcon.icon
+          [[ -d "$icon" ]] || { echo "No AppIcon.icon; using the asset catalog icon"; exit 0; }
+          work="$RUNNER_TEMP/iconcheck"; rm -rf "$work"; mkdir -p "$work"
+          try() {
+            local name="$1" dir="$2" out="$work/out-$1"
+            mkdir -p "$out"
+            if xcrun actool "$dir" --compile "$out" --platform iphoneos --minimum-deployment-target 15.0 \
+                 --app-icon AppIcon --target-device iphone --target-device ipad \
+                 --output-partial-info-plist "$out/partial.plist" --output-format human-readable-text \
+                 > "$out/log.txt" 2>&1; then
+              echo "icon check $name: ok"; return 0
+            fi
+            echo "icon check $name: failed"; grep -iE "error|exception|warning" "$out/log.txt" | cut -c1-200 | head -n 3 || true
+            return 1
+          }
+          variant() {
+            local name="$1" expr="$2"
+            cp -R "$icon" "$work/$name.icon"
+            python3 - "$work/$name.icon/icon.json" "$expr" <<'PY'
+          import json, sys
+          path, expr = sys.argv[1], sys.argv[2]
+          d = json.load(open(path))
+          def strip(o, key):
+              if isinstance(o, dict):
+                  o.pop(key, None)
+                  for v in o.values(): strip(v, key)
+              elif isinstance(o, list):
+                  for v in o: strip(v, key)
+          if expr == "no-tinted":
+              d["fill-specializations"] = [x for x in d.get("fill-specializations", []) if x.get("appearance") != "tinted"]
+          elif expr == "no-specializations":
+              strip(d, "fill-specializations"); strip(d, "hidden-specializations")
+          elif expr == "no-blur":
+              strip(d, "blur-material")
+          elif expr == "squares-only":
+              d["supported-platforms"] = {"squares": "shared"}
+          json.dump(d, open(path, "w"), indent=2)
+          PY
+            try "$name" "$work/$name.icon" || true
+          }
+          if try original "$icon"; then
+            echo "ICON_MODE=icon" >> "$GITHUB_ENV"; exit 0
+          fi
+          for v in no-tinted no-specializations no-blur squares-only; do variant "$v" "$v"; done
+          echo "::warning::AppIcon.icon does not compile with $(xcodebuild -version | head -n 1); this build uses the PNG AppIcon.appiconset instead"
+          rm -rf "$icon"
+          xcodegen generate --spec project.yml
+          pod install --no-repo-update
+          echo "ICON_MODE=appiconset" >> "$GITHUB_ENV"
+
       - name: Archive (signed through App Store Connect)
         working-directory: babylink-source
         run: |
@@ -396,7 +454,7 @@ jobs:
             -authenticationKeyID "$ASC_KEY_ID" \
             -authenticationKeyIssuerID "$ASC_ISSUER_ID" 2>&1 | tail -n 60
           echo "### Uploaded BabyLink ${{ steps.resolve.outputs.target_sha }} to App Store Connect" >> "$GITHUB_STEP_SUMMARY"
-          echo "It appears in TestFlight once Apple finishes processing it." >> "$GITHUB_STEP_SUMMARY"
+          echo "It appears in TestFlight once Apple finishes processing it. App icon: ${ICON_MODE:-icon}." >> "$GITHUB_STEP_SUMMARY"
 
       - name: Remove key and private checkouts
         if: always()
