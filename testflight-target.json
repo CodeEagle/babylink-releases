@@ -1,8 +1,8 @@
 {
   "repository": "CodeEagle/BabyLink",
-  "source_sha": "6ebc0898e132e051954b3d1395535d1e36a26b9b",
+  "source_sha": "e8ec62f3ed2cea7f29f531a54c78d5c1f6064d35",
   "pocket_ref": "v0.1.46",
-  "pocket_guest_ref": "claude/lens-ior-bend",
-  "note": "TestFlight build of BabyLink clear tab bar (6ebc089) with Pocket lens bend (82f3e19) on macOS 27 with Xcode 27",
-  "updated_at": "2026-12-13T03:20:00Z"
+  "pocket_guest_ref": "main",
+  "note": "TestFlight build of BabyLink main (e8ec62f) with Pocket main (038f952) on macOS 27 with Xcode 27",
+  "updated_at": "2026-12-13T04:46:00Z"
 }
