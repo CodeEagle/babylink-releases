@@ -1,10 +1,10 @@
 {
   "repository": "CodeEagle/BabyLink",
   "branch": "claude/liquid-glass-clear-bar",
-  "source_sha": "c2abec5975ab82bc60ca00620117685ebeedc8a7",
+  "source_sha": "4a13f3460688ff82263e9a44ca2a0e215406efda",
   "pocket_ref": "v0.1.46",
   "scenes": "",
-  "note": "BabyLink clear frosted tab bar, flat selection pill, gentler lens (c2abec5)",
-  "updated_at": "2026-12-13T10:35:00+08:00",
-  "pocket_guest_ref": "main"
+  "note": "BabyLink clear bar with a gentler lens (4a13f34) on Pocket's ior-scaled bend (82f3e19)",
+  "updated_at": "2026-12-13T10:58:00+08:00",
+  "pocket_guest_ref": "claude/lens-ior-bend"
 }
