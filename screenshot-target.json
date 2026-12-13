@@ -1,10 +1,10 @@
 {
   "repository": "CodeEagle/BabyLink",
   "branch": "claude/popup-morph-flat-bar",
-  "source_sha": "e6b975e96df1e875b8779540c610e121e7906ba9",
+  "source_sha": "75d980b1d847c3a851b1a2738eb71b62cf240974",
   "pocket_ref": "v0.1.46",
   "scenes": "",
-  "note": "BabyLink Quick Add as the docs GlassPopover morph with its shadow, flat bar track (e6b975e) on Pocket claude/popup-morph-flat-bar",
-  "updated_at": "2026-12-13T21:05:00+08:00",
+  "note": "BabyLink Quick Add morph with card glass and shadow, flat bar track (75d980b) on Pocket claude/popup-morph-flat-bar",
+  "updated_at": "2026-12-13T21:40:00+08:00",
   "pocket_guest_ref": "claude/popup-morph-flat-bar"
 }
