@@ -1,10 +1,10 @@
 {
   "repository": "CodeEagle/BabyLink",
-  "branch": "claude/liquid-glass-update",
-  "source_sha": "77ed0e96ca2866c100dae5113541d64b93d8810e",
+  "branch": "claude/liquid-glass-clear-bar",
+  "source_sha": "c2abec5975ab82bc60ca00620117685ebeedc8a7",
   "pocket_ref": "v0.1.46",
   "scenes": "",
-  "note": "BabyLink PR 1 at 77ed0e9 with Pocket PR 80 shader: tabs visited once before recording so the lens travel shows",
-  "updated_at": "2026-12-12T21:50:00+08:00",
-  "pocket_guest_ref": "claude/liquid-glass-3.4.8"
+  "note": "BabyLink clear frosted tab bar, flat selection pill, gentler lens (c2abec5)",
+  "updated_at": "2026-12-13T10:35:00+08:00",
+  "pocket_guest_ref": "main"
 }
