@@ -1,8 +1,8 @@
 {
   "repository": "CodeEagle/BabyLink",
-  "source_sha": "75d980b1d847c3a851b1a2738eb71b62cf240974",
+  "source_sha": "69a20fb89e825d505ed4d6105bf6c17e1ef6cf90",
   "pocket_ref": "v0.1.46",
   "pocket_guest_ref": "claude/popup-morph-flat-bar",
-  "note": "TestFlight build of BabyLink Quick Add as the docs GlassPopover morph with card glass and a flat bar track (75d980b) with Pocket 5512eec on macOS 27 with Xcode 27",
-  "updated_at": "2026-12-13T15:10:00Z"
+  "note": "BabyLink Quick Add card over the + so it grows out of it (69a20fb) on Pocket claude/popup-morph-flat-bar",
+  "updated_at": "2026-12-14T07:12:00+08:00"
 }
