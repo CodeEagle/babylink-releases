@@ -439,6 +439,13 @@ jobs:
               "$@" || echo "::warning::$name: gesture command failed"
               sleep 2.5
               kill -INT "$pid" || true
+              # A recorder that never finishes its file (the simulator once
+              # hung on one for 48 minutes) is stopped after 30s.
+              for _ in $(seq 1 150); do kill -0 "$pid" 2>/dev/null || break; sleep 0.2; done
+              if kill -0 "$pid" 2>/dev/null; then
+                echo "::warning::$name: recorder did not stop; killed"
+                kill -KILL "$pid" || true
+              fi
               wait "$pid" || true
               shot "${name}_end"
             }
