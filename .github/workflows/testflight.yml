@@ -49,8 +49,7 @@ defaults:
 jobs:
   testflight:
     name: Build and upload to TestFlight
-    # Icon Composer (.icon) app icons only render reliably on a macOS 26 host;
-    # on macos-15 actool's icon export exits with status 255.
+    # Icon Composer (.icon) app icons only render reliably on a macOS 26 host.
     runs-on: macos-26
     timeout-minutes: 90
     env:
@@ -269,10 +268,19 @@ jobs:
               sys.exit(1)
           PY
 
-      - name: Select latest stable Xcode
-        uses: maxim-lobanov/setup-xcode@v1
-        with:
-          xcode-version: latest-stable
+      # Xcode 26.5 and later crash in actool on Icon Composer (.icon) icons
+      # ("attempt to insert nil object"), and on macos-15 the icon export fails.
+      # So build on macos-26 with the newest installed Xcode before 26.5.
+      - name: Select Xcode for the Icon Composer app icon
+        run: |
+          set -euo pipefail
+          ls -d /Applications/Xcode_*.app | sed 's|/Applications/||'
+          pick="$(ls -d /Applications/Xcode_26.*.app | sed -E 's|.*/Xcode_([0-9.]+)\.app|\1|' \
+            | awk -F. '$1 == 26 && $2 >= 3 && $2 < 5' | sort -t. -k1,1n -k2,2n -k3,3n | tail -n 1)"
+          [[ -n "$pick" ]] || { echo "::error::No Xcode 26.3 or 26.4 on this runner"; exit 1; }
+          sudo xcode-select -s "/Applications/Xcode_${pick}.app"
+          echo "DEVELOPER_DIR=/Applications/Xcode_${pick}.app/Contents/Developer" >> "$GITHUB_ENV"
+          xcodebuild -version
 
       - name: Read Flutter version
         id: flutter-version
