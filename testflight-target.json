@@ -1,8 +1,8 @@
 {
   "repository": "CodeEagle/BabyLink",
-  "source_sha": "7d4a3b92082a42ddd4a873f90cfa66410c47e3b2",
+  "source_sha": "75d980b1d847c3a851b1a2738eb71b62cf240974",
   "pocket_ref": "v0.1.46",
-  "pocket_guest_ref": "claude/tab-lens-reference-1to1",
-  "note": "TestFlight build of BabyLink tab bar matched to the liquid-glass Tabs demo (7d4a3b9) with Pocket 4948c83 on macOS 27 with Xcode 27",
-  "updated_at": "2026-12-13T11:40:00Z"
+  "pocket_guest_ref": "claude/popup-morph-flat-bar",
+  "note": "TestFlight build of BabyLink Quick Add as the docs GlassPopover morph with card glass and a flat bar track (75d980b) with Pocket 5512eec on macOS 27 with Xcode 27",
+  "updated_at": "2026-12-13T15:10:00Z"
 }
