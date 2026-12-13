@@ -480,13 +480,13 @@ jobs:
             clip menu_2_close_outside axe tap -x 201 -y 140 --udid "$device"
             clip menu_3_open_again axe tap -x "$x_add" -y "$bar_y" --udid "$device"
             clip menu_4_close_outside axe tap -x 201 -y 140 --udid "$device"
-            # The same morph 10x slower (motion_slow_10), so each frame of the
+            # The same morph 10x slower (?slow=10), so each frame of the
             # recording is a small step: read it for where the glass comes from.
-            xcrun simctl openurl "$device" "babylink://app/scene/motion_slow_10"
-            sleep 1
+            xcrun simctl openurl "$device" "babylink://app/scene/layout_health_chalk_ruler?slow=10"
+            sleep 3
             CLIP_TAIL=7 clip slow_1_open axe tap -x "$x_add" -y "$bar_y" --udid "$device"
             CLIP_TAIL=6 clip slow_2_close axe tap -x 201 -y 140 --udid "$device"
-            xcrun simctl openurl "$device" "babylink://app/scene/motion_slow_1"
+            xcrun simctl openurl "$device" "babylink://app/scene/layout_health_chalk_ruler?slow=1"
           else
             echo "::warning::AXe is not installed; skipping the bar and menu interactions"
           fi
