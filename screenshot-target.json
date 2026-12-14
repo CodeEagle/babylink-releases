@@ -1,13 +1,13 @@
 {
   "repository": "CodeEagle/BabyLink",
   "branch": "claude/glass-engine-v2",
-  "source_sha": "0852eb046193af0264847956acb5379e0c359069",
+  "source_sha": "218993b9a79f94304308579dd7f34ce732a55603",
   "pocket_ref": "v0.1.46",
   "scenes": "glass_lab",
-  "note": "Glass engine v2: popover trigger centred and docs icons; longer gate step limits for slow Macs.",
-  "updated_at": "2026-12-15T06:40:00+08:00",
+  "note": "Glass engine v2: badge, card and input demos join the gate; openurl retried on slow simulators.",
+  "updated_at": "2026-12-15T07:00:00+08:00",
   "pocket_guest_ref": "claude/glass-engine-v2",
-  "gate": "button,switch,checkbox,slider,tabs,popover,menu,dialog,toast",
+  "gate": "button,switch,checkbox,slider,tabs,popover,menu,dialog,toast,badge,card,input",
   "gate_scheme": "dark",
   "interactions": false,
   "perf": "button"

@@ -44,6 +44,17 @@ def run(*cmd, check=False, quiet=True, timeout=60):
     return r
 
 
+def open_url(url, tries=4):
+    """A slow simulator can take over a minute to answer openurl, so try a few times."""
+    for k in range(tries):
+        r = run("xcrun", "simctl", "openurl", a.device, url, timeout=120)
+        if r.returncode == 0:
+            return
+        print(f"openurl failed (try {k + 1}): {(r.stdout or '').strip()[-200:]}", flush=True)
+        time.sleep(15)
+    raise SystemExit(f"openurl {url} failed {tries} times")
+
+
 def unquarantine():
     """After repeated refusals axe stops sending input until its quarantine marker is deleted."""
     for f in glob.glob(os.path.join(os.environ.get("TMPDIR", "/tmp"), "axe-hid-*", "*.quarantine.json")):
@@ -109,7 +120,7 @@ def reboot(url):
     run("xcrun", "simctl", "boot", a.device, timeout=180)
     run("xcrun", "simctl", "bootstatus", a.device, "-b", timeout=300)
     time.sleep(5)
-    run("xcrun", "simctl", "openurl", a.device, url, timeout=60)
+    open_url(url)
     time.sleep(10)
 
 
@@ -166,7 +177,7 @@ for slug in slugs:
     sy = round((meta["hero"]["y"] + meta["hero"]["h"] / 2 - meta["viewport"]["h"] / 2) * GUEST_WIDTH / meta["viewport"]["w"]) if band and "y" in meta["hero"] else 0
     url = f"babylink://app/scene/glass_lab?demo={slug}&w={sw_}&h={sh_}&slow={a.slow:g}&theme={meta.get('scheme', 'light')}&fast=1&vy={vy}&sy={sy}"
     print(f"== {slug}: {url}", flush=True)
-    run("xcrun", "simctl", "openurl", a.device, url, check=True)
+    open_url(url)
     time.sleep(6)
     screen = os.path.join(app_dir, "screen.png")
     screenshot(screen)
@@ -255,7 +266,7 @@ def frame_times(slug, fast):
          "--predicate", 'eventMessage CONTAINS "[frames]"'],
         stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, text=True)
     time.sleep(2)
-    run("xcrun", "simctl", "openurl", a.device, url, check=True)
+    open_url(url)
     t0 = time.time()
     rows = []
     time.sleep(a.perf_seconds)

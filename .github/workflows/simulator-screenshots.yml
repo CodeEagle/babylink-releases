@@ -507,6 +507,17 @@ jobs:
         env:
           SCENES: ${{ steps.resolve.outputs.scenes }}
         run: |
+          # A slow simulator can take more than a minute to answer its first
+          # openurl, so try again a few times before giving up.
+          open_url() {
+            local try
+            for try in 1 2 3 4; do
+              xcrun simctl openurl "$device" "$1" && return 0
+              echo "::warning::openurl $1 failed (try $try)"
+              sleep 15
+            done
+            return 1
+          }
           set -euo pipefail
           out="$RUNNER_TEMP/screenshots"
           mkdir -p "$out"
@@ -549,7 +560,7 @@ jobs:
           i=1
           for scene in $SCENES; do
             n="$(printf '%02d' "$i")"
-            xcrun simctl openurl "$device" "babylink://app/scene/$scene"
+            open_url "babylink://app/scene/$scene"
             sleep 4
             xcrun simctl io "$device" screenshot "$out/${n}_${scene}.png"
             i=$((i + 1))
@@ -603,7 +614,7 @@ jobs:
             # screenshot per swipe.
             if [[ " $SCENES " == *" glass_lab "* ]]; then
               sleep 2
-              xcrun simctl openurl "$device" "babylink://app/scene/glass_lab"
+              open_url "babylink://app/scene/glass_lab"
               sleep 4
               shot lab_00_top
               clip lab_popover_1_open axe tap -x 201 -y 391 --udid "$device"
@@ -615,11 +626,11 @@ jobs:
                 shot "lab_$(printf '%02d' "$k")"
               done
               # Leaving the page: the app must still draw normally afterwards.
-              xcrun simctl openurl "$device" "babylink://app/scene/layout_today_chalk_ruler"
+              open_url "babylink://app/scene/layout_today_chalk_ruler"
               sleep 4
               shot lab_99_after_close
             fi
-            xcrun simctl openurl "$device" "babylink://app/scene/layout_today_chalk_ruler"
+            open_url "babylink://app/scene/layout_today_chalk_ruler"
             sleep 3
             # Visit each tab once before recording. A page's first render
             # stalls the simulator's software renderer for a few hundred ms,
@@ -644,7 +655,7 @@ jobs:
             clip menu_4_close_outside axe tap -x 201 -y 140 --udid "$device"
             # The same morph 10x slower (?slow=10), so each frame of the
             # recording is a small step: read it for where the glass comes from.
-            xcrun simctl openurl "$device" "babylink://app/scene/layout_health_chalk_ruler?slow=10"
+            open_url "babylink://app/scene/layout_health_chalk_ruler?slow=10"
             sleep 3
             # Leave the scene's route first: while it is the current URL, the
             # "+" re-applies it and the scene closes Quick Add straight away.
@@ -654,7 +665,7 @@ jobs:
             sleep 2
             CLIP_TAIL=7 clip slow_1_open axe tap -x "$x_add" -y "$bar_y" --udid "$device"
             CLIP_TAIL=6 clip slow_2_close axe tap -x 201 -y 140 --udid "$device"
-            xcrun simctl openurl "$device" "babylink://app/scene/layout_health_chalk_ruler?slow=1"
+            open_url "babylink://app/scene/layout_health_chalk_ruler?slow=1"
           else
             echo "::warning::AXe is not installed; skipping the bar and menu interactions"
           fi
