@@ -1,11 +1,11 @@
 {
   "repository": "CodeEagle/BabyLink",
   "branch": "claude/glass-engine-v2",
-  "source_sha": "4a4a4eca20f9f413c2b6d9f95ab96dd7782a27f7",
+  "source_sha": "6cff744f67d05ac4c369939d2239269c2353a709",
   "pocket_ref": "v0.1.46",
   "scenes": "glass_lab",
   "note": "BabyLink glass-engine-v2: engine Play button (label centred), docs recorded with WebGL2 glass; gate button in dark; frame times reference vs faster",
-  "updated_at": "2026-12-14T19:40:00+08:00",
+  "updated_at": "2026-12-14T19:55:00+08:00",
   "pocket_guest_ref": "claude/glass-engine-v2",
   "gate": "button",
   "gate_scheme": "dark",

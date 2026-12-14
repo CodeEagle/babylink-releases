@@ -61,6 +61,21 @@ def touch(*cmd, tries=3, pause=0.3):
     return r
 
 
+def tap_any(x, y):
+    """A tap, as `axe tap` or else as `axe touch --down --up` (another way into the simulator's
+    HID), alternating up to six times: either is sometimes refused for a while."""
+    ways = [("axe", "tap", "-x", str(x), "-y", str(y), "--udid", a.device),
+            ("axe", "touch", "-x", str(x), "-y", str(y), "--down", "--up", "--delay", "0.05", "--udid", a.device)]
+    r = None
+    for i in range(6):
+        r = touch(*ways[i % 2], tries=1)
+        if r.returncode == 0:
+            return r
+        print(f"axe {ways[i % 2][1]} refused ({i + 1}/6): {(r.stdout or '').strip()[-200:]}", flush=True)
+        time.sleep(0.5)
+    return r
+
+
 warmed = False
 
 
@@ -160,7 +175,7 @@ for slug in slugs:
                 time.sleep(wait)
             if t["kind"] == "tap":
                 x, y = pt(t["at"])
-                r = touch("axe", "tap", "-x", str(x), "-y", str(y), "--udid", a.device)
+                r = tap_any(x, y)
                 info["touches"].append({"tap": [x, y], "at": round(time.monotonic() - t0, 2), "ok": r.returncode == 0})
             elif t["kind"] == "drag":
                 (x0, y0), (x1, y1) = pt(t["from"]), pt(t["to"])
