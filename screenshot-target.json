@@ -1,7 +1,7 @@
 {
   "repository": "CodeEagle/BabyLink",
   "branch": "claude/glass-engine-v2",
-  "source_sha": "668361c75e27304987515db1000167e29596288b",
+  "source_sha": "a4777879ee23f7bbcdab4be57b097d554e9fe850",
   "pocket_ref": "v0.1.46",
   "scenes": "glass_lab",
   "note": "BabyLink glass-engine-v2: engine Play button, faster shader path; gate button in dark; frame times reference vs faster",
