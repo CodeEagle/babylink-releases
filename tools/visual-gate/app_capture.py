@@ -126,7 +126,8 @@ for slug in slugs:
     vw, vh = sw / DPR, sh / DPR
     K = vw / GUEST_WIDTH
     left, top = (vw - w * K) / 2, (vh - h * K) / 2
-    m = a.margin
+    # The margin has to stay on the screen: a 334 pt stage leaves 20 guest pt a side on a 375 pt phone.
+    m = max(0, min(a.margin, int((GUEST_WIDTH - w) / 2) - 1, int((vh / K - h) / 2) - 1))
     box = (round((left - m * K) * DPR), round((top - m * K) * DPR), round((w + 2 * m) * K * DPR), round((h + 2 * m) * K * DPR))
     run("ffmpeg", "-hide_banner", "-loglevel", "error", "-y", "-i", screen, "-vf", crop_filter(box, (sw, sh), 1.5), os.path.join(app_dir, "rest.png"), check=True)
     run("ffmpeg", "-hide_banner", "-loglevel", "error", "-y", "-i", screen, "-vf", "scale=iw/2:ih/2:flags=area", os.path.join(app_dir, "screen_half.png"))
