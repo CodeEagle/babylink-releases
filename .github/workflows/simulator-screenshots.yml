@@ -457,6 +457,26 @@ jobs:
             }
             bar_y=800
             x_today=66; x_feed=133; x_add=201; x_health=269; x_growth=336
+            # The Liquid Glass demo page (scene glass_lab), when asked for:
+            # its Popover demo opened and closed, then the whole page, one
+            # screenshot per swipe.
+            if [[ " $SCENES " == *" glass_lab "* ]]; then
+              sleep 2
+              xcrun simctl openurl "$device" "babylink://app/scene/glass_lab"
+              sleep 4
+              shot lab_00_top
+              clip lab_popover_1_open axe tap -x 201 -y 333 --udid "$device"
+              clip lab_popover_2_close axe tap -x 201 -y 780 --udid "$device"
+              for k in $(seq 1 16); do
+                axe swipe --start-x 380 --start-y 700 --end-x 380 --end-y 260 --duration 0.35 --udid "$device" || true
+                sleep 1.5
+                shot "lab_$(printf '%02d' "$k")"
+              done
+              # Leaving the page: the app must still draw normally afterwards.
+              xcrun simctl openurl "$device" "babylink://app/scene/layout_today_chalk_ruler"
+              sleep 4
+              shot lab_99_after_close
+            fi
             xcrun simctl openurl "$device" "babylink://app/scene/layout_today_chalk_ruler"
             sleep 3
             # Visit each tab once before recording. A page's first render
@@ -493,22 +513,6 @@ jobs:
             CLIP_TAIL=7 clip slow_1_open axe tap -x "$x_add" -y "$bar_y" --udid "$device"
             CLIP_TAIL=6 clip slow_2_close axe tap -x 201 -y 140 --udid "$device"
             xcrun simctl openurl "$device" "babylink://app/scene/layout_health_chalk_ruler?slow=1"
-            # The Liquid Glass demo page (scene glass_lab), when asked for:
-            # its Popover demo opened and closed, then the whole page, one
-            # screenshot per swipe.
-            if [[ " $SCENES " == *" glass_lab "* ]]; then
-              sleep 2
-              xcrun simctl openurl "$device" "babylink://app/scene/glass_lab"
-              sleep 4
-              shot lab_00_top
-              clip lab_popover_1_open axe tap -x 201 -y 333 --udid "$device"
-              clip lab_popover_2_close axe tap -x 201 -y 780 --udid "$device"
-              for k in $(seq 1 16); do
-                axe swipe --start-x 380 --start-y 700 --end-x 380 --end-y 260 --duration 0.35 --udid "$device" || true
-                sleep 1.5
-                shot "lab_$(printf '%02d' "$k")"
-              done
-            fi
           else
             echo "::warning::AXe is not installed; skipping the bar and menu interactions"
           fi
@@ -539,11 +543,13 @@ jobs:
             echo "::warning::ffmpeg is not installed; no frame strips"
           fi
 
-          xcrun simctl spawn "$device" log show --last 10m --style compact --predicate "process == \"Runner\"" > "$out/simulator-app.log" 2>/dev/null || true
+          xcrun simctl spawn "$device" log show --last 30m --style compact --predicate "process == \"Runner\"" > "$out/simulator-app.log" 2>/dev/null || true
           ls -l "$out"
           echo "Screenshot fingerprints (identical hashes mean the screen did not change):"
           (cd "$out" && shasum -a 1 *.png)
           grep -E "Initial Pocket image resources|Unable to load Pocket image|Pocket 运行异常" "$out/simulator-app.log" | head -n 20 || true
+          echo "Texture and asset errors in the app log:"
+          grep -n -B8 -A4 -E "pocket\.texture|Unable to load asset|went stale|has no live core texture" "$out/simulator-app.log" | cut -c1-400 | head -n 120 || true
           echo "dir=$out" >> "$GITHUB_OUTPUT"
 
       - name: Upload screenshots
@@ -565,7 +571,7 @@ jobs:
           set -euo pipefail
           tag="screens-${TARGET_SHA:0:7}-run${GITHUB_RUN_NUMBER}"
           shopt -s nullglob
-          files=("$DIR"/*.png "$DIR"/*.mp4)
+          files=("$DIR"/*.png "$DIR"/*.mp4 "$DIR"/*.log)
           gh release create "$tag" "${files[@]}" \
             --repo "$GITHUB_REPOSITORY" \
             --target "$GITHUB_SHA" \
