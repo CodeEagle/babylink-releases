@@ -114,8 +114,17 @@ jobs:
           sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0 || true
           export CHROME="$(command -v google-chrome || command -v google-chrome-stable || command -v chromium)"
           "$CHROME" --version
-          node ci-repo/tools/visual-gate/docs_capture.mjs --lg liquid-glass --url https://liquidglass.onemorethink.dev \
-            --out "$RUNNER_TEMP/gate" --demos "$DEMOS" --scheme "$SCHEME"
+          # Chrome sometimes fails to start on a fresh runner: try up to three times.
+          for try in 1 2 3; do
+            if node ci-repo/tools/visual-gate/docs_capture.mjs --lg liquid-glass --url https://liquidglass.onemorethink.dev \
+              --out "$RUNNER_TEMP/gate" --demos "$DEMOS" --scheme "$SCHEME"; then
+              break
+            fi
+            [[ $try == 3 ]] && exit 1
+            echo "::warning::docs recording failed (try $try), trying again"
+            pkill -f "$CHROME" || true
+            sleep 5
+          done
           du -sh "$RUNNER_TEMP/gate"
 
       - name: Upload the docs recordings

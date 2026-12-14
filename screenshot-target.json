@@ -5,7 +5,7 @@
   "pocket_ref": "v0.1.46",
   "scenes": "glass_lab",
   "note": "BabyLink glass-engine-v2: engine Play button, faster shader path; gate button in dark; frame times reference vs faster",
-  "updated_at": "2026-12-14T16:45:00+08:00",
+  "updated_at": "2026-12-14T18:45:00+08:00",
   "pocket_guest_ref": "claude/glass-engine-v2",
   "gate": "button",
   "gate_scheme": "dark",
