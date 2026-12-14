@@ -1,11 +1,11 @@
 {
   "repository": "CodeEagle/BabyLink",
   "branch": "claude/glass-engine-v2",
-  "source_sha": "c52743c5661575a3734bebfeda6bd47af2acca74",
+  "source_sha": "17c3c04fa240e10f89f26e4e11c1cc33e43524d4",
   "pocket_ref": "v0.1.46",
   "scenes": "glass_lab",
   "note": "Glass engine v2: badge, card, input and accordion join the gate; GlassCard class fixed for the Pocket compiler.",
-  "updated_at": "2026-12-15T07:25:00+08:00",
+  "updated_at": "2026-12-15T07:55:00+08:00",
   "pocket_guest_ref": "claude/glass-engine-v2",
   "gate": "button,switch,checkbox,slider,tabs,popover,menu,dialog,toast,badge,card,input,accordion",
   "gate_scheme": "dark",

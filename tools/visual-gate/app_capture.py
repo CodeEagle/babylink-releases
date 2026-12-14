@@ -124,8 +124,15 @@ def reboot(url):
     time.sleep(10)
 
 
-def screenshot(path):
-    run("xcrun", "simctl", "io", a.device, "screenshot", path, check=True)
+def screenshot(path, tries=3):
+    # simctl io can hang on a busy runner (run 68 lost six demos to one 60 s hang): give it longer and retry.
+    for n in range(tries):
+        r = run("xcrun", "simctl", "io", a.device, "screenshot", path, timeout=120)
+        if r.returncode == 0 and os.path.exists(path):
+            return
+        print(f"screenshot failed ({n + 1}/{tries})", flush=True)
+        time.sleep(10)
+    raise SystemExit(f"screenshot {path} failed {tries} times")
 
 
 def size_of(png):
@@ -156,12 +163,13 @@ if a.demos:
     keep = set(a.demos.replace(",", " ").split())
     slugs = [s for s in slugs if s in keep]
 
-for slug in slugs:
+def capture_one(slug):
+    global K  # crop_filter reads the screen's scale
     folder = os.path.join(a.gate, slug)
     meta = json.load(open(os.path.join(folder, "meta.json")))
     if "stage" not in meta:
         print(f"== {slug}: no docs recording ({meta.get('error', 'no stage')}), skipped", flush=True)
-        continue
+        return
     w, h = meta["stage"]["w"], meta["stage"]["h"]
     band = meta.get("band")
     # A band of the screen: the demo's stage is the docs hero's size, in the middle of the screen.
@@ -255,6 +263,19 @@ for slug in slugs:
         info["frames"] = len([n for n in os.listdir(app_dir) if n.startswith("f") and n.endswith(".png")])
     json.dump(info, open(os.path.join(app_dir, "app.json"), "w"), indent=2)
     print(f"{slug}: stage {w}x{h} at ({left:.1f}, {top:.1f}) pt, {info.get('frames', 0)} frames, touches {info['touches']}", flush=True)
+
+
+for slug in slugs:
+    try:
+        capture_one(slug)
+    except SystemExit as e:
+        # One demo whose screenshot or link hangs (the simulator can stall for minutes on a slow
+        # runner) must not cost every demo after it: note it, boot the simulator again, go on.
+        print(f"::warning::{slug}: app capture failed ({e}); going on with the next demo", flush=True)
+        run("xcrun", "simctl", "shutdown", a.device, timeout=120)
+        run("xcrun", "simctl", "boot", a.device, timeout=180)
+        run("xcrun", "simctl", "bootstatus", a.device, "-b", timeout=300)
+        time.sleep(5)
 
 
 def frame_times(slug, fast):
