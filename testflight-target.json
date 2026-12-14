@@ -1,8 +1,8 @@
 {
   "repository": "CodeEagle/BabyLink",
-  "source_sha": "c2b3c664c74437c66e08d774ed986a2b91fa7f0b",
+  "source_sha": "1b3ee89fa74778d11743041fb5a97d70566dc715",
   "pocket_ref": "v0.1.46",
   "pocket_guest_ref": "claude/popup-morph-flat-bar",
-  "note": "BabyLink Quick Add popup without the settle jitter (c2b3c66) on Pocket claude/popup-morph-flat-bar",
-  "updated_at": "2026-12-14T10:05:00+08:00"
+  "note": "BabyLink Liquid Glass demo page (1b3ee89) on Pocket claude/popup-morph-flat-bar",
+  "updated_at": "2026-12-14T13:50:00+08:00"
 }
