@@ -1,13 +1,13 @@
 {
   "repository": "CodeEagle/BabyLink",
   "branch": "claude/glass-engine-v2",
-  "source_sha": "a3d287eec61c73d4765305638c9bc745d36d60aa",
+  "source_sha": "dc1ba53aaa6bdf6958592b7500dfde150f3c7c00",
   "pocket_ref": "v0.1.46",
   "scenes": "glass_lab",
-  "note": "Glass lab: button label row height as a class; the Switch on the ported controls lens (glass_lens.frag), gated next to the docs switch.",
-  "updated_at": "2026-12-14T20:35:00+08:00",
+  "note": "Glass lab: the reference Checkbox and RangeSlider on the controls lens, gated next to the docs demos with the button and Switch.",
+  "updated_at": "2026-12-14T21:05:00+08:00",
   "pocket_guest_ref": "claude/glass-engine-v2",
-  "gate": "button,switch",
+  "gate": "button,switch,checkbox,slider",
   "gate_scheme": "dark",
   "interactions": false,
   "perf": "button"
