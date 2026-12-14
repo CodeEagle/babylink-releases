@@ -5,7 +5,7 @@
   "pocket_ref": "v0.1.46",
   "scenes": "glass_lab",
   "note": "Glass engine v2: toast labels and corner close; menu and popover rows centred; menu press light.",
-  "updated_at": "2026-12-15T04:20:00+08:00",
+  "updated_at": "2026-12-15T04:45:00+08:00",
   "pocket_guest_ref": "claude/glass-engine-v2",
   "gate": "button,switch,checkbox,slider,tabs,popover,menu,dialog,toast",
   "gate_scheme": "dark",
