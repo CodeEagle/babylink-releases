@@ -35,6 +35,18 @@ def run(*cmd, check=False, quiet=True):
     return r
 
 
+def touch(*cmd):
+    """axe sometimes refuses a touch at once (its HID link is still busy): try twice more."""
+    r = run(*cmd)
+    for _ in range(2):
+        if r.returncode == 0:
+            break
+        print(f"axe {cmd[1]} failed ({r.returncode}): {(r.stdout or '').strip()[-300:]}", flush=True)
+        time.sleep(0.3)
+        r = run(*cmd)
+    return r
+
+
 def screenshot(path):
     run("xcrun", "simctl", "io", a.device, "screenshot", path, check=True)
 
@@ -109,12 +121,12 @@ for slug in slugs:
                 time.sleep(wait)
             if t["kind"] == "tap":
                 x, y = pt(t["at"])
-                r = run("axe", "tap", "-x", str(x), "-y", str(y), "--udid", a.device)
+                r = touch("axe", "tap", "-x", str(x), "-y", str(y), "--udid", a.device)
                 info["touches"].append({"tap": [x, y], "at": round(time.monotonic() - t0, 2), "ok": r.returncode == 0})
             elif t["kind"] == "drag":
                 (x0, y0), (x1, y1) = pt(t["from"]), pt(t["to"])
                 dur = max(0.2, t["frames"] / fps * a.slow)
-                r = run("axe", "swipe", "--start-x", str(x0), "--start-y", str(y0), "--end-x", str(x1), "--end-y", str(y1), "--duration", f"{dur:.2f}", "--delta", "4", "--udid", a.device)
+                r = touch("axe", "swipe", "--start-x", str(x0), "--start-y", str(y0), "--end-x", str(x1), "--end-y", str(y1), "--duration", f"{dur:.2f}", "--delta", "4", "--udid", a.device)
                 info["touches"].append({"drag": [x0, y0, x1, y1], "at": round(time.monotonic() - t0, 2), "ok": r.returncode == 0})
         time.sleep(meta.get("after", 1500) / 1000 * a.slow + 1.0)
         rec.send_signal(2)

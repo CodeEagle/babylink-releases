@@ -1,11 +1,11 @@
 {
   "repository": "CodeEagle/BabyLink",
-  "branch": "claude/popup-morph-flat-bar",
-  "source_sha": "e76b6cf320e506363dcfc601c59a10e907f250f1",
+  "branch": "claude/glass-engine-v2",
+  "source_sha": "bc2b4e3bd586f50a0e91623a46943a04dfd5b87e",
   "pocket_ref": "v0.1.46",
   "scenes": "glass_lab",
-  "note": "BabyLink e76b6cf: glass lab mounts its sections one at a time; visual gate against the docs demos",
-  "updated_at": "2026-12-14T15:50:00+08:00",
-  "pocket_guest_ref": "claude/popup-morph-flat-bar",
-  "gate": "all"
+  "note": "BabyLink glass-engine-v2: the docs' Play button drawn by Pocket's port of the liquid-glass engine; gate on button",
+  "updated_at": "2026-12-14T16:45:00+08:00",
+  "pocket_guest_ref": "claude/glass-engine-v2",
+  "gate": "button"
 }

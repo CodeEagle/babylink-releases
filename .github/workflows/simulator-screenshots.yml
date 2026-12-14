@@ -91,6 +91,36 @@ jobs:
           sparse-checkout: perf
           persist-credentials: false
 
+      # The engine glass (glass_engine.frag, a port of bilalgursen/liquid-glass)
+      # is new in the guest toolchain's Pocket revision: bring its shader, its
+      # Dart side and the files that hook it in over the open SDK.
+      - name: Use the engine glass from the guest toolchain revision
+        if: env.HAS_POCKET_KEY == 'true'
+        run: |
+          set -euo pipefail
+          src=pocket-source/sdk/packages/pocket_flutter
+          frag="$(find pocket-open-sdk -path '*pocket_flutter/shaders/liquid_glass.frag' -not -path '*/.git/*' | head -n 1)"
+          if [[ ! -f "$src/shaders/glass_engine.frag" || -z "$frag" ]]; then
+            echo "No engine glass in this Pocket revision"; exit 0
+          fi
+          dst="$(dirname "$(dirname "$frag")")"
+          cp "$src/shaders/glass_engine.frag" "$dst/shaders/glass_engine.frag"
+          for f in lib/src/pocket_surface/glass_engine.dart lib/src/pocket_surface.dart lib/src/pocket_view.dart lib/src/pocket_view/state_surface_builders.dart; do
+            mkdir -p "$(dirname "$dst/$f")"
+            cp "$src/$f" "$dst/$f"
+          done
+          if ! grep -q 'shaders/glass_engine.frag' "$dst/pubspec.yaml"; then
+            python3 - "$dst/pubspec.yaml" <<'PY'
+          import sys
+          p = sys.argv[1]
+          s = open(p).read()
+          s = s.replace("    - shaders/liquid_glass.frag\n", "    - shaders/liquid_glass.frag\n    - shaders/glass_engine.frag\n", 1)
+          open(p, "w").write(s)
+          PY
+          fi
+          grep -n 'glass_engine' "$dst/pubspec.yaml"
+          echo "Engine glass overlaid on $dst from Pocket $(git -C pocket-source rev-parse --short HEAD)"
+
       - name: Setup Node.js 24
         if: steps.pick.outputs.demos != ''
         uses: actions/setup-node@v4
@@ -661,9 +691,9 @@ jobs:
         env:
           DIR: ${{ steps.shots.outputs.dir }}
         run: |
-          set -uo pipefail
-          node ci-repo/tools/visual-gate/compare.mjs --lg liquid-glass --gate "$RUNNER_TEMP/gate" --out "$RUNNER_TEMP/gate-report"
-          verdict=$?
+          set +e -uo pipefail
+          verdict=0
+          node ci-repo/tools/visual-gate/compare.mjs --lg liquid-glass --gate "$RUNNER_TEMP/gate" --out "$RUNNER_TEMP/gate-report" || verdict=$?
           cat "$RUNNER_TEMP/gate-report/report.md" >> "$GITHUB_STEP_SUMMARY" || true
           for f in "$RUNNER_TEMP"/gate-report/*; do cp "$f" "$DIR/gate_$(basename "$f")"; done
           cp "$RUNNER_TEMP/gate/docs-summary.txt" "$DIR/gate_docs-summary.txt" || true
