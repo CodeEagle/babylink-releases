@@ -14,7 +14,7 @@
 //   ref/fNNNN.png   the stage through the motion, every frame, scaled to 0.75x (frames 0-2 at rest)
 //   meta.json       the colour scheme, the stage's size in CSS px, where each touch fell as fractions of the stage
 //                   and on which frame, and the frame count
-import { mkdirSync, rmSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import path from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { DEMOS, STEP_MS, demosOf } from './demos.mjs'
@@ -116,6 +116,17 @@ function cropDown(img, box, k) {
 const summary = []
 for (const demo of demos) {
   const folder = path.join(out, demo.slug)
+  // A recording restored from today's cache, made by this same recorder, is kept as it is.
+  if (process.env.KEEP_RECORDED === '1' && existsSync(path.join(folder, 'meta.json'))) {
+    try {
+      const kept = JSON.parse(readFileSync(path.join(folder, 'meta.json'), 'utf8'))
+      if (!kept.error && kept.stage) {
+        summary.push(`${demo.slug}: kept from today's cache`)
+        console.log(summary.at(-1))
+        continue
+      }
+    } catch {}
+  }
   rmSync(folder, { recursive: true, force: true })
   mkdirSync(path.join(folder, 'ref'), { recursive: true })
   // The recorder asks for ANGLE on Metal (macOS). On the Linux runner WebGL2 then fails, the

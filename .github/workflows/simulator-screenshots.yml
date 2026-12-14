@@ -82,6 +82,7 @@ jobs:
           [[ "$scheme" == light ]] || scheme=dark
           echo "demos=$demos" >> "$GITHUB_OUTPUT"
           echo "scheme=$scheme" >> "$GITHUB_OUTPUT"
+          echo "day=$(date -u +%Y-%m-%d)" >> "$GITHUB_OUTPUT"
           echo "Gate demos: ${demos:-none} ($scheme)"
 
       - name: Checkout the liquid-glass recorder (bilalgursen/liquid-glass, MIT)
@@ -103,11 +104,22 @@ jobs:
         with:
           node-version: "24"
 
+      # The docs change rarely: a demo recorded today by this same recorder is reused.
+      - name: Restore today's docs recordings
+        if: steps.pick.outputs.demos != ''
+        uses: actions/cache/restore@v4
+        with:
+          path: ${{ runner.temp }}/gate
+          key: gate-docs-${{ steps.pick.outputs.scheme }}-${{ hashFiles('ci-repo/tools/visual-gate/docs_capture.mjs', 'ci-repo/tools/visual-gate/demos.mjs') }}-${{ steps.pick.outputs.day }}-${{ github.run_id }}
+          restore-keys: |
+            gate-docs-${{ steps.pick.outputs.scheme }}-${{ hashFiles('ci-repo/tools/visual-gate/docs_capture.mjs', 'ci-repo/tools/visual-gate/demos.mjs') }}-${{ steps.pick.outputs.day }}-
+
       - name: Record the docs demos
         if: steps.pick.outputs.demos != ''
         env:
           DEMOS: ${{ steps.pick.outputs.demos }}
           SCHEME: ${{ steps.pick.outputs.scheme }}
+          KEEP_RECORDED: "1"
         run: |
           set -euo pipefail
           # Chrome's sandbox needs unprivileged user namespaces, which Ubuntu 24.04 restricts.
@@ -126,6 +138,13 @@ jobs:
             sleep 5
           done
           du -sh "$RUNNER_TEMP/gate"
+
+      - name: Keep today's docs recordings
+        if: steps.pick.outputs.demos != ''
+        uses: actions/cache/save@v4
+        with:
+          path: ${{ runner.temp }}/gate
+          key: gate-docs-${{ steps.pick.outputs.scheme }}-${{ hashFiles('ci-repo/tools/visual-gate/docs_capture.mjs', 'ci-repo/tools/visual-gate/demos.mjs') }}-${{ steps.pick.outputs.day }}-${{ github.run_id }}
 
       - name: Upload the docs recordings
         if: steps.pick.outputs.demos != ''
