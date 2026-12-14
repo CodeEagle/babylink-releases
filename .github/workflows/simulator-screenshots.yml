@@ -78,8 +78,11 @@ jobs:
             echo "::error::gate may only hold demo slugs (a-z, 0-9, dash) separated by commas, or all"
             exit 1
           fi
+          scheme="$(python3 -c 'import json; print(json.load(open("ci-repo/screenshot-target.json")).get("gate_scheme", "dark"))' 2>/dev/null || echo dark)"
+          [[ "$scheme" == light ]] || scheme=dark
           echo "demos=$demos" >> "$GITHUB_OUTPUT"
-          echo "Gate demos: ${demos:-none}"
+          echo "scheme=$scheme" >> "$GITHUB_OUTPUT"
+          echo "Gate demos: ${demos:-none} ($scheme)"
 
       - name: Checkout the liquid-glass recorder (bilalgursen/liquid-glass, MIT)
         if: steps.pick.outputs.demos != ''
@@ -131,6 +134,7 @@ jobs:
         if: steps.pick.outputs.demos != ''
         env:
           DEMOS: ${{ steps.pick.outputs.demos }}
+          SCHEME: ${{ steps.pick.outputs.scheme }}
         run: |
           set -euo pipefail
           # Chrome's sandbox needs unprivileged user namespaces, which Ubuntu 24.04 restricts.
@@ -138,7 +142,7 @@ jobs:
           export CHROME="$(command -v google-chrome || command -v google-chrome-stable || command -v chromium)"
           "$CHROME" --version
           node ci-repo/tools/visual-gate/docs_capture.mjs --lg liquid-glass --url https://liquidglass.onemorethink.dev \
-            --out "$RUNNER_TEMP/gate" --demos "$DEMOS"
+            --out "$RUNNER_TEMP/gate" --demos "$DEMOS" --scheme "$SCHEME"
           du -sh "$RUNNER_TEMP/gate"
 
       - name: Upload the docs recordings

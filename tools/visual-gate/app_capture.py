@@ -81,7 +81,7 @@ for slug in slugs:
     w, h = meta["stage"]["w"], meta["stage"]["h"]
     app_dir = os.path.join(folder, "app")
     os.makedirs(app_dir, exist_ok=True)
-    url = f"babylink://app/scene/glass_lab?demo={slug}&w={w}&h={h}&slow={a.slow:g}"
+    url = f"babylink://app/scene/glass_lab?demo={slug}&w={w}&h={h}&slow={a.slow:g}&theme={meta.get('scheme', 'light')}"
     print(f"== {slug}: {url}", flush=True)
     run("xcrun", "simctl", "openurl", a.device, url, check=True)
     time.sleep(6)

@@ -12,7 +12,7 @@
 // Kept per demo in <out>/<slug>/:
 //   ref/rest.png    the stage at rest, scaled to 1.5x
 //   ref/fNNNN.png   the stage through the motion, every frame, scaled to 0.75x (frames 0-2 at rest)
-//   meta.json       the stage's size in CSS px, where each touch fell as fractions of the stage
+//   meta.json       the colour scheme, the stage's size in CSS px, where each touch fell as fractions of the stage
 //                   and on which frame, and the frame count
 import { mkdirSync, rmSync, writeFileSync } from 'node:fs'
 import path from 'node:path'
@@ -25,6 +25,8 @@ const lg = path.resolve(opt('lg', 'liquid-glass'))
 const url = opt('url', 'https://liquidglass.onemorethink.dev').replace(/\/$/, '')
 const out = path.resolve(opt('out', 'gate'))
 const demos = demosOf(opt('demos', 'all'))
+// The docs follow the phone's light or dark setting (prefers-color-scheme); --scheme picks it.
+const scheme = opt('scheme', 'dark') === 'light' ? 'light' : 'dark'
 const SCALE_DOWN = 2 // 3x screenshots: the rest picture kept at 1.5x
 const MOTION_DOWN = 4 // and the motion frames at 0.75x
 
@@ -134,6 +136,7 @@ async function record(demo, folder, browser) {
   {
     const tab = await openTab(browser, { phone: PHONE, inject: [PRELUDE, CLOCK] })
     await tab.send('Network.setBlockedURLs', { urls: ['*v.akalan.dev*', '*api.github.com*'] })
+    await tab.send('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-color-scheme', value: scheme }] })
     const problems = []
     tab.on('Runtime.exceptionThrown', (e) => problems.push((e.exceptionDetails.exception?.description ?? e.exceptionDetails.text).slice(0, 200)))
     await tab.goto(`${url}/docs/${demo.slug}`)
@@ -197,7 +200,7 @@ async function record(demo, folder, browser) {
         writeFileSync(path.join(folder, 'ref_screen.png'), cropDown(img, { x: 0, y: 0, w: img.width, h: img.height }, SCALE_DOWN))
       }
     }
-    const meta = { slug: demo.slug, url: `${url}/docs/${demo.slug}`, viewport: { w: PHONE.width, h: PHONE.height }, scale: PHONE.dpr / SCALE_DOWN, motion_scale: PHONE.dpr / MOTION_DOWN, fps: 1000 / STEP_MS, stage: { w: Math.round(stage.w), h: Math.round(stage.h), x: Math.round(stage.x), y: Math.round(stage.y) }, touches, after: demo.after, frames: total, problems }
+    const meta = { slug: demo.slug, url: `${url}/docs/${demo.slug}`, scheme, viewport: { w: PHONE.width, h: PHONE.height }, scale: PHONE.dpr / SCALE_DOWN, motion_scale: PHONE.dpr / MOTION_DOWN, fps: 1000 / STEP_MS, stage: { w: Math.round(stage.w), h: Math.round(stage.h), x: Math.round(stage.x), y: Math.round(stage.y) }, touches, after: demo.after, frames: total, problems }
     writeFileSync(path.join(folder, 'meta.json'), JSON.stringify(meta, null, 2))
     summary.push(`${demo.slug}: stage ${meta.stage.w}x${meta.stage.h}, ${total} frames, ${touches.length} touches${problems.length ? `, page errors ${problems.length}` : ''}`)
     console.log(summary.at(-1))
