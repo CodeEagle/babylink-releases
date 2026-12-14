@@ -686,7 +686,9 @@ jobs:
           DEVICE: ${{ steps.shots.outputs.device }}
         run: |
           set -euo pipefail
-          python3 ci-repo/tools/visual-gate/app_capture.py --gate "$RUNNER_TEMP/gate" --device "$DEVICE" --slow 4
+          perf="$(python3 -c 'import json; print(json.load(open("ci-repo/screenshot-target.json")).get("perf", ""))' 2>/dev/null || true)"
+          [[ -z "$perf" || "$perf" =~ ^[a-z0-9-]+$ ]] || { echo "::error::perf may only hold one demo slug"; exit 1; }
+          python3 ci-repo/tools/visual-gate/app_capture.py --gate "$RUNNER_TEMP/gate" --device "$DEVICE" --slow 4 ${perf:+--perf "$perf"}
 
       - name: Visual gate, compare with the docs
         id: gate
@@ -701,6 +703,11 @@ jobs:
           cat "$RUNNER_TEMP/gate-report/report.md" >> "$GITHUB_STEP_SUMMARY" || true
           for f in "$RUNNER_TEMP"/gate-report/*; do cp "$f" "$DIR/gate_$(basename "$f")"; done
           cp "$RUNNER_TEMP/gate/docs-summary.txt" "$DIR/gate_docs-summary.txt" || true
+          if [[ -f "$RUNNER_TEMP/gate/perf.txt" ]]; then
+            cp "$RUNNER_TEMP/gate/perf.txt" "$DIR/gate_perf.txt"
+            cp "$RUNNER_TEMP/gate/perf.json" "$DIR/gate_perf.json"
+            { echo; echo '```'; cat "$RUNNER_TEMP/gate/perf.txt"; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+          fi
           for d in "$RUNNER_TEMP"/gate/*/; do
             slug="$(basename "$d")"
             [[ -f "$d/app/app.json" ]] && cp "$d/app/app.json" "$DIR/gate_${slug}_app.json"

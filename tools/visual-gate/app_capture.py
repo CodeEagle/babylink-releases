@@ -15,7 +15,7 @@ which shows that one demo on a stage of the docs' size in the middle of the scre
 The margin (24 pt a side) lets compare.mjs find where the stage really is.
 Needs axe (taps and drags) and ffmpeg.
 """
-import argparse, json, os, subprocess, sys, threading, time
+import argparse, json, os, re, subprocess, sys, threading, time
 
 ap = argparse.ArgumentParser()
 ap.add_argument("--gate", required=True)
@@ -24,6 +24,8 @@ ap.add_argument("--slow", type=float, default=4.0)
 ap.add_argument("--margin", type=int, default=24)
 ap.add_argument("--fps", type=int, default=30)
 ap.add_argument("--demos", default="")
+ap.add_argument("--perf", default="", help="a demo slug whose glass to keep moving while frame times are read, once with the reference shader as it is (fast=0) and once with the faster path (fast=1)")
+ap.add_argument("--perf-seconds", type=float, default=12.0)
 a = ap.parse_args()
 DPR = 3
 
@@ -81,7 +83,7 @@ for slug in slugs:
     w, h = meta["stage"]["w"], meta["stage"]["h"]
     app_dir = os.path.join(folder, "app")
     os.makedirs(app_dir, exist_ok=True)
-    url = f"babylink://app/scene/glass_lab?demo={slug}&w={w}&h={h}&slow={a.slow:g}&theme={meta.get('scheme', 'light')}"
+    url = f"babylink://app/scene/glass_lab?demo={slug}&w={w}&h={h}&slow={a.slow:g}&theme={meta.get('scheme', 'light')}&fast=1"
     print(f"== {slug}: {url}", flush=True)
     run("xcrun", "simctl", "openurl", a.device, url, check=True)
     time.sleep(6)
@@ -145,3 +147,46 @@ for slug in slugs:
         info["frames"] = len([n for n in os.listdir(app_dir) if n.startswith("f") and n.endswith(".png")])
     json.dump(info, open(os.path.join(app_dir, "app.json"), "w"), indent=2)
     print(f"{slug}: stage {w}x{h} at ({left:.1f}, {top:.1f}) pt, {info.get('frames', 0)} frames, touches {info['touches']}", flush=True)
+
+
+def frame_times(slug, fast):
+    """The app logs `[frames] n= build=avg/p90 raster=avg/p90` (ms) each second it draws; read them
+    while the demo's glass is kept moving (`&perf=1`), dropping the first two seconds."""
+    url = f"babylink://app/scene/glass_lab?demo={slug}&w=334&h=340&slow=1&perf=1&fast={fast}"
+    log = subprocess.Popen(
+        ["xcrun", "simctl", "spawn", a.device, "log", "stream", "--style", "compact", "--level", "debug",
+         "--predicate", 'eventMessage CONTAINS "[frames]"'],
+        stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, text=True)
+    time.sleep(2)
+    run("xcrun", "simctl", "openurl", a.device, url, check=True)
+    t0 = time.time()
+    rows = []
+    time.sleep(a.perf_seconds)
+    log.terminate()
+    out, _ = log.communicate(timeout=10)
+    for line in out.splitlines():
+        m = re.search(r"\[frames\] n=(\d+) build=([\d.]+)/([\d.]+) raster=([\d.]+)/([\d.]+)", line)
+        if m:
+            rows.append([int(m.group(1))] + [float(m.group(i)) for i in range(2, 6)])
+    rows = rows[2:] if len(rows) > 3 else rows
+    n = sum(r[0] for r in rows)
+    if not n:
+        return {"fast": fast, "seconds": round(time.time() - t0, 1), "frames": 0}
+    w = lambda i: round(sum(r[0] * r[i] for r in rows) / n, 2)
+    return {"fast": fast, "seconds": len(rows), "frames": n, "fps": round(n / max(len(rows), 1), 1),
+            "build_avg": w(1), "build_p90": w(2), "raster_avg": w(3), "raster_p90": w(4)}
+
+
+if a.perf:
+    rounds = [frame_times(a.perf, fast) for fast in (0, 1, 0, 1)]
+    lines = [f"Frame times of the {a.perf} demo with its glass kept moving (simulator, debug build; ms, avg/p90 per second):"]
+    for r in rounds:
+        label = "faster path " if r["fast"] else "reference   "
+        if not r["frames"]:
+            lines.append(f"{label} no [frames] lines read")
+        else:
+            lines.append(f"{label} {r['fps']:5.1f} fps  raster {r['raster_avg']:.2f}/{r['raster_p90']:.2f}  build {r['build_avg']:.2f}/{r['build_p90']:.2f}  ({r['frames']} frames)")
+    text = "\n".join(lines) + "\n"
+    print(text, flush=True)
+    open(os.path.join(a.gate, "perf.txt"), "w").write(text)
+    json.dump(rounds, open(os.path.join(a.gate, "perf.json"), "w"), indent=2)
