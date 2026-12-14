@@ -1,12 +1,14 @@
 {
   "repository": "CodeEagle/BabyLink",
   "branch": "claude/glass-engine-v2",
-  "source_sha": "4cb5d49945cd0ea09506df7de8b206cd0c3a52f4",
+  "source_sha": "668361c75e27304987515db1000167e29596288b",
   "pocket_ref": "v0.1.46",
   "scenes": "glass_lab",
-  "note": "BabyLink glass-engine-v2: the docs' Play button drawn by Pocket's port of the liquid-glass engine; gate on button, dark",
+  "note": "BabyLink glass-engine-v2: engine Play button, faster shader path; gate button in dark; frame times reference vs faster",
   "updated_at": "2026-12-14T16:45:00+08:00",
   "pocket_guest_ref": "claude/glass-engine-v2",
   "gate": "button",
-  "gate_scheme": "dark"
+  "gate_scheme": "dark",
+  "interactions": false,
+  "perf": "button"
 }

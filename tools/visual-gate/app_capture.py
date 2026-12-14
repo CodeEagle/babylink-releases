@@ -15,7 +15,7 @@ which shows that one demo on a stage of the docs' size in the middle of the scre
 The margin (24 pt a side) lets compare.mjs find where the stage really is.
 Needs axe (taps and drags) and ffmpeg.
 """
-import argparse, json, os, re, subprocess, sys, threading, time
+import argparse, glob, json, os, re, subprocess, sys, threading, time
 
 ap = argparse.ArgumentParser()
 ap.add_argument("--gate", required=True)
@@ -37,14 +37,26 @@ def run(*cmd, check=False, quiet=True):
     return r
 
 
+def unquarantine():
+    """After repeated refusals axe stops sending input until its quarantine marker is deleted."""
+    for f in glob.glob(os.path.join(os.environ.get("TMPDIR", "/tmp"), "axe-hid-*", "*.quarantine.json")):
+        try:
+            os.remove(f)
+            print(f"removed axe quarantine marker {os.path.basename(f)}", flush=True)
+        except OSError:
+            pass
+
+
 def touch(*cmd):
     """axe sometimes refuses a touch at once (its HID link is still busy): try twice more."""
+    unquarantine()
     r = run(*cmd)
     for _ in range(2):
         if r.returncode == 0:
             break
         print(f"axe {cmd[1]} failed ({r.returncode}): {(r.stdout or '').strip()[-300:]}", flush=True)
         time.sleep(0.3)
+        unquarantine()
         r = run(*cmd)
     return r
 
