@@ -30,8 +30,15 @@ a = ap.parse_args()
 DPR = 3
 
 
-def run(*cmd, check=False, quiet=True):
-    r = subprocess.run(cmd, stdout=subprocess.PIPE if quiet else None, stderr=subprocess.STDOUT if quiet else None, text=True)
+def run(*cmd, check=False, quiet=True, timeout=60):
+    # A touch or a screenshot that hangs (axe has held a run up for half an hour) counts as failed.
+    try:
+        r = subprocess.run(cmd, stdout=subprocess.PIPE if quiet else None, stderr=subprocess.STDOUT if quiet else None, text=True, timeout=timeout)
+    except subprocess.TimeoutExpired:
+        print(f"{' '.join(cmd[:2])} took over {timeout} s, stopped", flush=True)
+        r = subprocess.CompletedProcess(cmd, 124, stdout=f"timed out after {timeout} s")
+        if check:
+            raise SystemExit(f"{' '.join(cmd)} timed out")
     if check and r.returncode:
         raise SystemExit(f"{' '.join(cmd)} failed: {r.stdout}")
     return r
@@ -88,6 +95,19 @@ def warm_up(x, y):
     r = touch("axe", "tap", "-x", str(x), "-y", str(y), "--udid", a.device, tries=8 if not warmed else 5, pause=1.5)
     warmed = warmed or r.returncode == 0
     print(f"axe warm-up tap {'went through' if r.returncode == 0 else 'was refused every time'}", flush=True)
+    return r.returncode == 0
+
+
+def reboot(url):
+    """axe can lose the simulator's input for good ("could not establish simulator input"), and
+    every demo after it then records no touch: boot the simulator again and open the demo."""
+    print("axe lost the simulator's input: booting the simulator again", flush=True)
+    run("xcrun", "simctl", "shutdown", a.device, timeout=120)
+    run("xcrun", "simctl", "boot", a.device, timeout=180)
+    run("xcrun", "simctl", "bootstatus", a.device, "-b", timeout=300)
+    time.sleep(5)
+    run("xcrun", "simctl", "openurl", a.device, url, timeout=60)
+    time.sleep(10)
 
 
 def screenshot(path):
@@ -157,7 +177,9 @@ for slug in slugs:
 
     touches = meta.get("touches", [])
     if touches:
-        warm_up(8, round(vh / 2))
+        if not warm_up(8, round(vh / 2)):
+            reboot(url)
+            warm_up(8, round(vh / 2))
         time.sleep(1.5)
         for old in os.listdir(app_dir):
             if old.startswith("f") and old.endswith(".png"):

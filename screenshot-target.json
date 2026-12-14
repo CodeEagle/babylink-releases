@@ -1,11 +1,11 @@
 {
   "repository": "CodeEagle/BabyLink",
   "branch": "claude/glass-engine-v2",
-  "source_sha": "8a017d601bc4ec293e57fddb48682da6615f4d59",
+  "source_sha": "d9516f61418ac59d283a5fbf5c03ab8a0c4290fd",
   "pocket_ref": "v0.1.46",
   "scenes": "glass_lab",
   "note": "Glass engine v2: gate every ported component, dialog and toast included.",
-  "updated_at": "2026-12-15T00:05:00+08:00",
+  "updated_at": "2026-12-15T01:40:00+08:00",
   "pocket_guest_ref": "claude/glass-engine-v2",
   "gate": "button,switch,checkbox,slider,tabs,popover,menu,dialog,toast",
   "gate_scheme": "dark",

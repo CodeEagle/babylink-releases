@@ -33,6 +33,9 @@ export const LIMITS = {
   restDelta: [10, 24],
   // In motion, the mean SSIM along the matched frames.
   motionSsim: [0.85, 0.7],
+  // The docs frame furthest from rest (the menu open, the dialog up) against the app frame most
+  // like it: a mean over the whole motion can pass while the open state is laid out wrong.
+  peakSsim: [0.85, 0.7],
 }
 
 const read = (p) => decodePng(readFileSync(p))
@@ -258,8 +261,11 @@ for (const slug of readdirSync(gate).filter((n) => existsSync(path.join(gate, n,
       return crop(img, Math.min(mx, img.width - mw), Math.min(my, img.height - mh), mw, mh)
     }
     const w = Math.max(16, Math.round(mw / 2)), h = Math.max(16, Math.round(mh / 2))
-    const refMoving = moving(refFiles.map((f) => ({ f, img: read(f) })), w, h)
-    const appMoving = moving(appFiles.map((f) => ({ f, img: cut(f) })), w, h)
+    // At most 160 frames a side: the warp below compares every pair, and a slowed app recording
+    // with small moves counted can keep a thousand.
+    const thin = (m, n = 160) => (m.length <= n ? m : Array.from({ length: n }, (_, k) => m[Math.round((k * (m.length - 1)) / (n - 1))]))
+    const refMoving = thin(moving(refFiles.map((f) => ({ f, img: read(f) })), w, h))
+    const appMoving = thin(moving(appFiles.map((f) => ({ f, img: cut(f) })), w, h))
     row.refSteps = refMoving.length
     row.appSteps = appMoving.length
     const span = (m) => (m.length > 1 ? m.at(-1).i - m[0].i : 0)
@@ -273,6 +279,18 @@ for (const slug of readdirSync(gate).filter((n) => existsSync(path.join(gate, n,
       const { path: p, mean } = warp(refMoving, appMoving, w, h)
       row.motionSsim = +mean.toFixed(3)
       motionGrade = grade(row.motionSsim, LIMITS.motionSsim)
+      const far = (m) => {
+        let best = 0, bi = 0
+        m.forEach((x, k) => {
+          let d = 0
+          for (let q = 0; q < x.l.length; q++) d += Math.abs(x.l[q] - m[0].l[q])
+          if (d > best) { best = d; bi = k }
+        })
+        return bi
+      }
+      const peak = refMoving[far(refMoving)]
+      row.peakSsim = +Math.max(...appMoving.map((x) => ssim(peak.l, x.l, w, h))).toFixed(3)
+      motionGrade = worst(motionGrade, grade(row.peakSsim, LIMITS.peakSsim))
       // Eight moments of the docs motion over the app frames matched to them.
       const picks = [...new Set(Array.from({ length: 8 }, (_, k) => Math.round((k * (refMoving.length - 1)) / 7)))]
       const pairs = picks.map((ri) => [refMoving[ri].img, appMoving[(p.find(([a]) => a === ri) ?? [0, 0])[1]].img])
@@ -287,11 +305,11 @@ for (const slug of readdirSync(gate).filter((n) => existsSync(path.join(gate, n,
 const md = [
   '# Visual gate: BabyLink glass lab against liquidglass.onemorethink.dev/docs',
   '',
-  `Limits: at rest SSIM >= ${LIMITS.restSsim[0]} and colour difference <= ${LIMITS.restDelta[0]} is a match (>= ${LIMITS.restSsim[1]} / <= ${LIMITS.restDelta[1]} close); in motion mean SSIM along the matched frames >= ${LIMITS.motionSsim[0]} (>= ${LIMITS.motionSsim[1]} close).`,
+  `Limits: at rest SSIM >= ${LIMITS.restSsim[0]} and colour difference <= ${LIMITS.restDelta[0]} is a match (>= ${LIMITS.restSsim[1]} / <= ${LIMITS.restDelta[1]} close); in motion mean SSIM along the matched frames >= ${LIMITS.motionSsim[0]} (>= ${LIMITS.motionSsim[1]} close); the docs frame furthest from rest against the app frame most like it, SSIM >= ${LIMITS.peakSsim[0]} (>= ${LIMITS.peakSsim[1]} close).`,
   '',
-  '| Demo | Status | Rest SSIM | Colour diff | Motion SSIM | Frames docs/app | Note |',
-  '| --- | --- | --- | --- | --- | --- | --- |',
-  ...results.map((r) => `| ${r.slug} | ${r.status} | ${r.restSsim ?? ''} | ${r.restDelta ?? ''} | ${r.motionSsim ?? ''} | ${r.refSteps ?? ''}${r.appSteps !== undefined ? '/' + r.appSteps : ''} | ${r.note ?? ''} |`),
+  '| Demo | Status | Rest SSIM | Colour diff | Motion SSIM | Peak SSIM | Frames docs/app | Note |',
+  '| --- | --- | --- | --- | --- | --- | --- | --- |',
+  ...results.map((r) => `| ${r.slug} | ${r.status} | ${r.restSsim ?? ''} | ${r.restDelta ?? ''} | ${r.motionSsim ?? ''} | ${r.peakSsim ?? ''} | ${r.refSteps ?? ''}${r.appSteps !== undefined ? '/' + r.appSteps : ''} | ${r.note ?? ''} |`),
   '',
   'Pictures: <slug>_rest.png is docs | app | where they differ (red); <slug>_motion.png is the docs motion (top) over the app frames matched to it (bottom).',
 ]
