@@ -1,11 +1,12 @@
 {
   "repository": "CodeEagle/BabyLink",
   "branch": "claude/glass-engine-v2",
-  "source_sha": "bc2b4e3bd586f50a0e91623a46943a04dfd5b87e",
+  "source_sha": "88083c2b6cbefd0832c4680e8ddf2c83110f9ddb",
   "pocket_ref": "v0.1.46",
   "scenes": "glass_lab",
   "note": "BabyLink glass-engine-v2: the docs' Play button drawn by Pocket's port of the liquid-glass engine; gate on button",
   "updated_at": "2026-12-14T16:45:00+08:00",
   "pocket_guest_ref": "claude/glass-engine-v2",
-  "gate": "button"
+  "gate": "button",
+  "gate_scheme": "dark"
 }
