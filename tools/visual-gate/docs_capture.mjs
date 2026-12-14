@@ -118,7 +118,9 @@ for (const demo of demos) {
   const folder = path.join(out, demo.slug)
   rmSync(folder, { recursive: true, force: true })
   mkdirSync(path.join(folder, 'ref'), { recursive: true })
-  const browser = await launch()
+  // The recorder asks for ANGLE on Metal (macOS). On the Linux runner WebGL2 then fails, the
+  // glass never draws and the page keeps its CSS fallback look; SwiftShader gives it WebGL2.
+  const browser = await launch(process.platform === 'darwin' ? {} : { flags: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'] })
   try {
     await record(demo, folder, browser)
   } catch (e) {
@@ -151,6 +153,11 @@ async function record(demo, folder, browser) {
     await step(90)
     const stage = await stageBox(tab)
     if (!stage) throw new Error(`${demo.slug}: no hero stage on the page`)
+    // Without WebGL2 the docs show their CSS fallback, which is not the glass: no reference then.
+    const glass = await tab.evaluate(`(() => { const g = document.createElement('canvas').getContext('webgl2'); return JSON.stringify({ webgl2: !!g, renderer: g ? String(g.getParameter(g.RENDERER)) : '', ready: document.querySelectorAll('[data-glass-ready]').length, hosts: document.querySelectorAll('[data-glass-host]').length }) })()`)
+    console.log(`${demo.slug}: glass ${glass}`)
+    const gl = JSON.parse(glass)
+    if (gl.hosts > 0 && gl.ready === 0) throw new Error(`${demo.slug}: the docs glass did not draw (WebGL2 ${gl.webgl2 ? 'on' : 'off'}), only the CSS fallback`)
 
     // The steps laid on frames.
     const acts = []
