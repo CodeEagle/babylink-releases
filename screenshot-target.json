@@ -1,10 +1,10 @@
 {
   "repository": "CodeEagle/BabyLink",
   "branch": "claude/popup-morph-flat-bar",
-  "source_sha": "69a20fb89e825d505ed4d6105bf6c17e1ef6cf90",
+  "source_sha": "c2b3c664c74437c66e08d774ed986a2b91fa7f0b",
   "pocket_ref": "v0.1.46",
   "scenes": "",
-  "note": "BabyLink Quick Add card over the + (over edge), slow-motion morph clips via ?slow= (69a20fb89e825d505ed4d6105bf6c17e1ef6cf90) on Pocket claude/popup-morph-flat-bar",
-  "updated_at": "2026-12-14T07:10:00+08:00",
+  "note": "BabyLink Quick Add card settles in points, edges on pixels (c2b3c66) on Pocket claude/popup-morph-flat-bar",
+  "updated_at": "2026-12-14T10:05:00+08:00",
   "pocket_guest_ref": "claude/popup-morph-flat-bar"
 }
