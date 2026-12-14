@@ -47,18 +47,32 @@ def unquarantine():
             pass
 
 
-def touch(*cmd):
-    """axe sometimes refuses a touch at once (its HID link is still busy): try twice more."""
+def touch(*cmd, tries=3, pause=0.3):
+    """axe sometimes refuses a touch at once (its HID link is still busy): try again."""
     unquarantine()
     r = run(*cmd)
-    for _ in range(2):
+    for _ in range(tries - 1):
         if r.returncode == 0:
             break
         print(f"axe {cmd[1]} failed ({r.returncode}): {(r.stdout or '').strip()[-300:]}", flush=True)
-        time.sleep(0.3)
+        time.sleep(pause)
         unquarantine()
         r = run(*cmd)
     return r
+
+
+warmed = False
+
+
+def warm_up(x, y):
+    """The first touches after the simulator boots are often refused while axe finds its display:
+    tap the page's empty edge until one goes through, before any recording starts."""
+    global warmed
+    if warmed:
+        return
+    r = touch("axe", "tap", "-x", str(x), "-y", str(y), "--udid", a.device, tries=8, pause=3)
+    warmed = r.returncode == 0
+    print(f"axe warm-up tap {'went through' if warmed else 'was refused every time'}", flush=True)
 
 
 def screenshot(path):
@@ -72,12 +86,19 @@ def size_of(png):
     return w, h
 
 
+# BabyLink lays the app out on a 375 pt phone and scales that to the screen's width
+# (main.dart, phoneReferenceWidth), so one guest point, which the docs' CSS px map to, is
+# K screen points. The stage is cut at K times its size and scaled back to the docs' size.
+GUEST_WIDTH = 375.0
+K = 1.0
+
+
 def crop_filter(box, screen, out_scale):
     """Crop `box` (screenshot px) out of any picture of the screen (a video can be smaller than a
-    screenshot), and scale it to `out_scale` px a point."""
+    screenshot), and scale it to `out_scale` px a guest point."""
     x, y, w, h = box
     sw, sh = screen
-    ow, oh = round(w / DPR * out_scale), round(h / DPR * out_scale)
+    ow, oh = round(w / DPR / K * out_scale), round(h / DPR / K * out_scale)
     return f"crop=iw*{w / sw:.6f}:ih*{h / sh:.6f}:iw*{x / sw:.6f}:ih*{y / sh:.6f},scale={ow}:{oh}:flags=area"
 
 
@@ -103,16 +124,19 @@ for slug in slugs:
     screenshot(screen)
     sw, sh = size_of(screen)
     vw, vh = sw / DPR, sh / DPR
-    left, top = (vw - w) / 2, (vh - h) / 2
+    K = vw / GUEST_WIDTH
+    left, top = (vw - w * K) / 2, (vh - h * K) / 2
     m = a.margin
-    box = (round((left - m) * DPR), round((top - m) * DPR), (w + 2 * m) * DPR, (h + 2 * m) * DPR)
+    box = (round((left - m * K) * DPR), round((top - m * K) * DPR), round((w + 2 * m) * K * DPR), round((h + 2 * m) * K * DPR))
     run("ffmpeg", "-hide_banner", "-loglevel", "error", "-y", "-i", screen, "-vf", crop_filter(box, (sw, sh), 1.5), os.path.join(app_dir, "rest.png"), check=True)
     run("ffmpeg", "-hide_banner", "-loglevel", "error", "-y", "-i", screen, "-vf", "scale=iw/2:ih/2:flags=area", os.path.join(app_dir, "screen_half.png"))
     os.remove(screen)
-    info = {"margin": m, "slow": a.slow, "fps": a.fps, "viewport": [vw, vh], "stage_left": left, "stage_top": top, "url": url, "touches": []}
+    info = {"margin": m, "scale": round(K, 4), "slow": a.slow, "fps": a.fps, "viewport": [vw, vh], "stage_left": left, "stage_top": top, "url": url, "touches": []}
 
     touches = meta.get("touches", [])
     if touches:
+        warm_up(8, round(vh / 2))
+        time.sleep(1.5)
         for old in os.listdir(app_dir):
             if old.startswith("f") and old.endswith(".png"):
                 os.remove(os.path.join(app_dir, old))
@@ -124,7 +148,7 @@ for slug in slugs:
                 break
             time.sleep(0.2)
         time.sleep(0.8)
-        pt = lambda f: (round(left + f[0] * w), round(top + f[1] * h))
+        pt = lambda f: (round(left + f[0] * w * K), round(top + f[1] * h * K))
         t0 = time.monotonic()
         first = touches[0]["frame"]
         fps = meta.get("fps", 60)
