@@ -103,9 +103,20 @@ function moving(items, w, h) {
   items.forEach(({ f, img }, i) => {
     const l = luma(img, w, h)
     if (last) {
+      // Over the whole frame and over its busiest tile (an 8 x 8 grid), so a small control that
+      // moves (a checkbox's tick, a slider's knob, a toast in its band) counts as motion too.
       let d = 0
-      for (let k = 0; k < l.length; k++) d += Math.abs(l[k] - last[k])
-      if (d / l.length < 0.8) return
+      const tiles = new Float64Array(64), counts = new Float64Array(64)
+      for (let k = 0; k < l.length; k++) {
+        const v = Math.abs(l[k] - last[k])
+        d += v
+        const t = Math.min(7, Math.floor(((k % w) * 8) / w)) + 8 * Math.min(7, Math.floor((Math.floor(k / w) * 8) / h))
+        tiles[t] += v
+        counts[t]++
+      }
+      let busiest = 0
+      for (let t = 0; t < 64; t++) if (counts[t]) busiest = Math.max(busiest, tiles[t] / counts[t])
+      if (d / l.length < 0.8 && busiest < 3) return
     }
     kept.push({ f, img, l, i })
     last = l

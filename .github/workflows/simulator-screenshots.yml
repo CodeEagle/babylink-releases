@@ -776,12 +776,23 @@ jobs:
           tag="screens-${TARGET_SHA:0:7}-run${GITHUB_RUN_NUMBER}"
           shopt -s nullglob
           files=("$DIR"/*.png "$DIR"/*.mp4 "$DIR"/*.log "$DIR"/*.md "$DIR"/*.json "$DIR"/*.txt)
-          gh release create "$tag" "${files[@]}" \
-            --repo "$GITHUB_REPOSITORY" \
-            --target "$GITHUB_SHA" \
-            --prerelease --latest=false \
-            --title "BabyLink simulator screenshots ${TARGET_SHA:0:7} (run ${GITHUB_RUN_NUMBER})" \
-            --notes "Simulator screenshots and videos of BabyLink at ${TARGET_SHA}, from run ${GITHUB_RUN_ID}."
+          # GitHub has refused this now and then (HTTP 403 on a run whose token can write): try
+          # three times, and pick up a release that a refused try left half made.
+          for try in 1 2 3; do
+            if gh release view "$tag" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+              gh release upload "$tag" "${files[@]}" --repo "$GITHUB_REPOSITORY" --clobber && break
+            elif gh release create "$tag" "${files[@]}" \
+              --repo "$GITHUB_REPOSITORY" \
+              --target "$GITHUB_SHA" \
+              --prerelease --latest=false \
+              --title "BabyLink simulator screenshots ${TARGET_SHA:0:7} (run ${GITHUB_RUN_NUMBER})" \
+              --notes "Simulator screenshots and videos of BabyLink at ${TARGET_SHA}, from run ${GITHUB_RUN_ID}."; then
+              break
+            fi
+            [[ $try == 3 ]] && exit 1
+            echo "::warning::publishing the release failed (try $try), trying again"
+            sleep 30
+          done
           echo "Published release $tag with ${#files[@]} files"
 
       - name: Visual gate verdict
