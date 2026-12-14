@@ -237,7 +237,8 @@ for slug in slugs:
             rec.kill()
         rec.wait()
         log.close()
-        r = run("ffmpeg", "-hide_banner", "-loglevel", "error", "-y", "-i", video, "-vf", f"fps={a.fps}," + crop_filter(box, (sw, sh), 0.75), os.path.join(app_dir, "f%04d.png"))
+        # A slow recording (4x) runs to a minute and more: 60 s was not always enough to cut its frames.
+        r = run("ffmpeg", "-hide_banner", "-loglevel", "error", "-y", "-i", video, "-vf", f"fps={a.fps}," + crop_filter(box, (sw, sh), 0.75), os.path.join(app_dir, "f%04d.png"), timeout=300)
         if r.returncode:
             print(f"::warning::{slug}: no frames from the recording: {r.stdout[-300:]}", flush=True)
         info["frames"] = len([n for n in os.listdir(app_dir) if n.startswith("f") and n.endswith(".png")])
