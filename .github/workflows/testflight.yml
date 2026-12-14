@@ -188,21 +188,26 @@ jobs:
             echo "No engine glass in this Pocket revision"; exit 0
           fi
           dst="$(dirname "$(dirname "$frag")")"
-          cp "$src/shaders/glass_engine.frag" "$dst/shaders/glass_engine.frag"
-          for f in lib/src/pocket_surface/glass_engine.dart lib/src/pocket_surface.dart lib/src/pocket_view.dart lib/src/pocket_view/state_surface_builders.dart; do
+          # The engine glass and, where this revision has it, the controls' lens (glass_lens.frag).
+          for sh in glass_engine glass_lens; do
+            [[ -f "$src/shaders/$sh.frag" ]] || continue
+            cp "$src/shaders/$sh.frag" "$dst/shaders/$sh.frag"
+            if ! grep -q "shaders/$sh.frag" "$dst/pubspec.yaml"; then
+              python3 - "$dst/pubspec.yaml" "$sh" <<'PY'
+          import sys
+          p, sh = sys.argv[1], sys.argv[2]
+          s = open(p).read()
+          s = s.replace("    - shaders/liquid_glass.frag\n", "    - shaders/liquid_glass.frag\n    - shaders/%s.frag\n" % sh, 1)
+          open(p, "w").write(s)
+          PY
+            fi
+          done
+          for f in lib/src/pocket_surface/glass_engine.dart lib/src/pocket_surface/glass_lens.dart lib/src/pocket_surface.dart lib/src/pocket_view.dart lib/src/pocket_view/state_surface_builders.dart; do
+            [[ -f "$src/$f" ]] || continue
             mkdir -p "$(dirname "$dst/$f")"
             cp "$src/$f" "$dst/$f"
           done
-          if ! grep -q 'shaders/glass_engine.frag' "$dst/pubspec.yaml"; then
-            python3 - "$dst/pubspec.yaml" <<'PY'
-          import sys
-          p = sys.argv[1]
-          s = open(p).read()
-          s = s.replace("    - shaders/liquid_glass.frag\n", "    - shaders/liquid_glass.frag\n    - shaders/glass_engine.frag\n", 1)
-          open(p, "w").write(s)
-          PY
-          fi
-          grep -n 'glass_engine' "$dst/pubspec.yaml"
+          grep -n 'glass_engine\|glass_lens' "$dst/pubspec.yaml"
           echo "Engine glass overlaid on $dst from Pocket $(git -C pocket-source rev-parse --short HEAD)"
 
       - name: Setup Node.js 24

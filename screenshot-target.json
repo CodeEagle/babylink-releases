@@ -1,13 +1,13 @@
 {
   "repository": "CodeEagle/BabyLink",
   "branch": "claude/glass-engine-v2",
-  "source_sha": "6cff744f67d05ac4c369939d2239269c2353a709",
+  "source_sha": "a3d287eec61c73d4765305638c9bc745d36d60aa",
   "pocket_ref": "v0.1.46",
   "scenes": "glass_lab",
-  "note": "BabyLink glass-engine-v2: engine Play button (label centred), docs recorded with WebGL2 glass; gate button in dark; frame times reference vs faster",
-  "updated_at": "2026-12-14T19:55:00+08:00",
+  "note": "Glass lab: button label row height as a class; the Switch on the ported controls lens (glass_lens.frag), gated next to the docs switch.",
+  "updated_at": "2026-12-14T20:35:00+08:00",
   "pocket_guest_ref": "claude/glass-engine-v2",
-  "gate": "button",
+  "gate": "button,switch",
   "gate_scheme": "dark",
   "interactions": false,
   "perf": "button"
