@@ -1,10 +1,10 @@
 {
   "repository": "CodeEagle/BabyLink",
   "branch": "claude/popup-morph-flat-bar",
-  "source_sha": "c2b3c664c74437c66e08d774ed986a2b91fa7f0b",
+  "source_sha": "1b3ee89fa74778d11743041fb5a97d70566dc715",
   "pocket_ref": "v0.1.46",
-  "scenes": "",
-  "note": "BabyLink Quick Add card settles in points, edges on pixels (c2b3c66) on Pocket claude/popup-morph-flat-bar (re-run 2)",
-  "updated_at": "2026-12-14T10:40:00+08:00",
+  "scenes": "glass_lab",
+  "note": "BabyLink Liquid Glass demo page (1b3ee89) on Pocket claude/popup-morph-flat-bar",
+  "updated_at": "2026-12-14T14:20:00+08:00",
   "pocket_guest_ref": "claude/popup-morph-flat-bar"
 }
