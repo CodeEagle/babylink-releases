@@ -5,7 +5,7 @@
   "pocket_ref": "v0.1.46",
   "scenes": "glass_lab",
   "note": "Glass engine v2: gate every ported component, the dialog added.",
-  "updated_at": "2026-12-14T23:40:00+08:00",
+  "updated_at": "2026-12-14T23:08:00+08:00",
   "pocket_guest_ref": "claude/glass-engine-v2",
   "gate": "button,switch,checkbox,slider,tabs,popover,menu,dialog,toast",
   "gate_scheme": "dark",
