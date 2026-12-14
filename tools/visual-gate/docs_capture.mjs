@@ -151,8 +151,15 @@ async function record(demo, folder, browser) {
     await step(Math.round(3200 / STEP_MS))
     await tab.evaluate(`(() => { const st = ${HERO}; if (st) st.scrollIntoView({ block: 'center', behavior: 'instant' }) })()`)
     await step(90)
-    const stage = await stageBox(tab)
-    if (!stage) throw new Error(`${demo.slug}: no hero stage on the page`)
+    const hero = await stageBox(tab)
+    if (!hero) throw new Error(`${demo.slug}: no hero stage on the page`)
+    // A band of the screen in place of the stage: the page shows only the stage and the toasts.
+    const band = demo.band ? { x: PHONE.width - demo.band.w, y: 0, w: demo.band.w, h: demo.band.h } : null
+    if (band) {
+      await tab.evaluate(`(() => { const st = document.createElement('style'); st.textContent = 'body * { visibility: hidden !important } .bg-stage, .bg-stage *, [data-slot=toast-region], [data-slot=toast-region] * { visibility: visible !important }'; document.head.appendChild(st) })()`)
+      await step(30)
+    }
+    const stage = band ?? hero
     // Without WebGL2 the docs show their CSS fallback, which is not the glass: no reference then.
     const glass = await tab.evaluate(`(() => { const g = document.createElement('canvas').getContext('webgl2'); return JSON.stringify({ webgl2: !!g, renderer: g ? String(g.getParameter(g.RENDERER)) : '', ready: document.querySelectorAll('[data-glass-ready]').length, hosts: document.querySelectorAll('[data-glass-host]').length }) })()`)
     console.log(`${demo.slug}: glass ${glass}`)
@@ -163,7 +170,10 @@ async function record(demo, folder, browser) {
     const acts = []
     const touches = []
     let f = 3
-    const frac = (x, y) => [+((x - stage.x) / stage.w).toFixed(4), +((y - stage.y) / stage.h).toFixed(4)]
+    // Touches as fractions of the stage, or of the screen for a band.
+    const frac = band
+      ? (x, y) => [+(x / PHONE.width).toFixed(4), +(y / PHONE.height).toFixed(4)]
+      : (x, y) => [+((x - stage.x) / stage.w).toFixed(4), +((y - stage.y) / stage.h).toFixed(4)]
     const pointOf = async (t) => {
       if (t.at) return [stage.x + stage.w * t.at[0], stage.y + stage.h * t.at[1]]
       const r = await boxOf(tab, t)
@@ -207,7 +217,7 @@ async function record(demo, folder, browser) {
         writeFileSync(path.join(folder, 'ref_screen.png'), cropDown(img, { x: 0, y: 0, w: img.width, h: img.height }, SCALE_DOWN))
       }
     }
-    const meta = { slug: demo.slug, url: `${url}/docs/${demo.slug}`, scheme, viewport: { w: PHONE.width, h: PHONE.height }, scale: PHONE.dpr / SCALE_DOWN, motion_scale: PHONE.dpr / MOTION_DOWN, fps: 1000 / STEP_MS, stage: { w: Math.round(stage.w), h: Math.round(stage.h), x: Math.round(stage.x), y: Math.round(stage.y) }, touches, after: demo.after, frames: total, problems }
+    const meta = { slug: demo.slug, url: `${url}/docs/${demo.slug}`, scheme, viewport: { w: PHONE.width, h: PHONE.height }, scale: PHONE.dpr / SCALE_DOWN, motion_scale: PHONE.dpr / MOTION_DOWN, fps: 1000 / STEP_MS, stage: { w: Math.round(stage.w), h: Math.round(stage.h), x: Math.round(stage.x), y: Math.round(stage.y) }, ...(band ? { band: demo.band, hero: { w: Math.round(hero.w), h: Math.round(hero.h) }, touch_space: 'screen' } : {}), touches, after: demo.after, frames: total, problems }
     writeFileSync(path.join(folder, 'meta.json'), JSON.stringify(meta, null, 2))
     summary.push(`${demo.slug}: stage ${meta.stage.w}x${meta.stage.h}, ${total} frames, ${touches.length} touches${problems.length ? `, page errors ${problems.length}` : ''}`)
     console.log(summary.at(-1))

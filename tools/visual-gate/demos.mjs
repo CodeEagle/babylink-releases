@@ -11,6 +11,12 @@
 // The docs recording keeps where each touch fell as a fraction of the stage, and the app run
 // touches the same place of a stage of the same size: a demo laid out differently shows up as a
 // motion that never starts.
+//
+// A demo whose motion happens outside its stage (a toast stands at the top end of the screen) names
+// a `band` instead: a box of the screen, { anchor: 'top-end', w, h } in CSS px, which both sides
+// record in place of the stage. Its touches are kept as fractions of the screen (the stage stands
+// in the middle of the screen on both sides), and on the docs page everything but the stage and
+// the toasts is hidden, so the band shows only what the demo itself puts there.
 const tap = (sel, extra = {}) => ['tap', { sel, ...extra }]
 const outside = ['tap', { at: [0.07, 0.08] }]
 
@@ -23,7 +29,7 @@ export const DEMOS = [
   { slug: 'checkbox', steps: [tap('[role=checkbox]'), ['wait', 900], tap('[role=checkbox]')], after: 1200 },
   { slug: 'slider', steps: [['drag', { sel: '[role=group]' }, [0.42, 0.5], [0.85, 0.5], 24]], after: 1200 },
   { slug: 'button', steps: [tap('button')], after: 1500 },
-  { slug: 'toast', steps: [tap('button'), ['wait', 1500]], after: 1500 },
+  { slug: 'toast', band: { anchor: 'top-end', w: 372, h: 140 }, steps: [tap('button'), ['wait', 1500]], after: 1500 },
   { slug: 'badge', steps: [], after: 0 },
   { slug: 'card', steps: [], after: 0 },
   { slug: 'input', steps: [], after: 0 },

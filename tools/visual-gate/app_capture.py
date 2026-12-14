@@ -129,9 +129,12 @@ for slug in slugs:
         print(f"== {slug}: no docs recording ({meta.get('error', 'no stage')}), skipped", flush=True)
         continue
     w, h = meta["stage"]["w"], meta["stage"]["h"]
+    band = meta.get("band")
+    # A band of the screen: the demo's stage is the docs hero's size, in the middle of the screen.
+    sw_, sh_ = (meta["hero"]["w"], meta["hero"]["h"]) if band else (w, h)
     app_dir = os.path.join(folder, "app")
     os.makedirs(app_dir, exist_ok=True)
-    url = f"babylink://app/scene/glass_lab?demo={slug}&w={w}&h={h}&slow={a.slow:g}&theme={meta.get('scheme', 'light')}&fast=1"
+    url = f"babylink://app/scene/glass_lab?demo={slug}&w={sw_}&h={sh_}&slow={a.slow:g}&theme={meta.get('scheme', 'light')}&fast=1"
     print(f"== {slug}: {url}", flush=True)
     run("xcrun", "simctl", "openurl", a.device, url, check=True)
     time.sleep(6)
@@ -143,6 +146,9 @@ for slug in slugs:
     left, top = (vw - w * K) / 2, (vh - h * K) / 2
     # The margin has to stay on the screen: a 334 pt stage leaves 20 guest pt a side on a 375 pt phone.
     m = max(0, min(a.margin, int((GUEST_WIDTH - w) / 2) - 1, int((vh / K - h) / 2) - 1))
+    if band:
+        # At the top end of the screen, as on the docs (no margin: the band is cut at the screen's edges).
+        left, top, m = vw - w * K, 0.0, 0
     box = (round((left - m * K) * DPR), round((top - m * K) * DPR), round((w + 2 * m) * K * DPR), round((h + 2 * m) * K * DPR))
     run("ffmpeg", "-hide_banner", "-loglevel", "error", "-y", "-i", screen, "-vf", crop_filter(box, (sw, sh), 1.5), os.path.join(app_dir, "rest.png"), check=True)
     run("ffmpeg", "-hide_banner", "-loglevel", "error", "-y", "-i", screen, "-vf", "scale=iw/2:ih/2:flags=area", os.path.join(app_dir, "screen_half.png"))
@@ -164,7 +170,10 @@ for slug in slugs:
                 break
             time.sleep(0.2)
         time.sleep(0.8)
-        pt = lambda f: (round(left + f[0] * w * K), round(top + f[1] * h * K))
+        if meta.get("touch_space") == "screen":
+            pt = lambda f: (round(f[0] * vw), round(f[1] * vh))
+        else:
+            pt = lambda f: (round(left + f[0] * w * K), round(top + f[1] * h * K))
         t0 = time.monotonic()
         first = touches[0]["frame"]
         fps = meta.get("fps", 60)
