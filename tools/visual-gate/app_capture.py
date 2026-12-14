@@ -154,7 +154,14 @@ for slug in slugs:
     sw_, sh_ = (meta["hero"]["w"], meta["hero"]["h"]) if band else (w, h)
     app_dir = os.path.join(folder, "app")
     os.makedirs(app_dir, exist_ok=True)
-    url = f"babylink://app/scene/glass_lab?demo={slug}&w={sw_}&h={sh_}&slow={a.slow:g}&theme={meta.get('scheme', 'light')}&fast=1"
+    # How far the docs page's middle is below the stage's middle: a pane the docs centre on the
+    # page (a dialog) lies there, so the lab centres it there too.
+    vy = round(meta["viewport"]["h"] / 2 - (meta["stage"]["y"] + meta["stage"]["h"] / 2)) if not band and "y" in meta["stage"] else 0
+    # A band demo's stage sits where the docs hero sat on the docs screen (its touches are in
+    # screen space), this far below the screen's middle.
+    # (In guest pt: the app lays a GUEST_WIDTH pt page across the screen.)
+    sy = round((meta["hero"]["y"] + meta["hero"]["h"] / 2 - meta["viewport"]["h"] / 2) * GUEST_WIDTH / meta["viewport"]["w"]) if band and "y" in meta["hero"] else 0
+    url = f"babylink://app/scene/glass_lab?demo={slug}&w={sw_}&h={sh_}&slow={a.slow:g}&theme={meta.get('scheme', 'light')}&fast=1&vy={vy}&sy={sy}"
     print(f"== {slug}: {url}", flush=True)
     run("xcrun", "simctl", "openurl", a.device, url, check=True)
     time.sleep(6)
