@@ -1,10 +1,10 @@
 {
   "repository": "CodeEagle/BabyLink",
   "branch": "claude/popup-morph-flat-bar",
-  "source_sha": "1b3ee89fa74778d11743041fb5a97d70566dc715",
+  "source_sha": "c9fdb350883e347d76270c356414376f4471cf53",
   "pocket_ref": "v0.1.46",
   "scenes": "glass_lab",
-  "note": "BabyLink Liquid Glass demo page (1b3ee89) on Pocket claude/popup-morph-flat-bar",
-  "updated_at": "2026-12-14T14:20:00+08:00",
+  "note": "BabyLink Liquid Glass demo page (c9fdb35) on Pocket claude/popup-morph-flat-bar",
+  "updated_at": "2026-12-14T14:05:00+08:00",
   "pocket_guest_ref": "claude/popup-morph-flat-bar"
 }
