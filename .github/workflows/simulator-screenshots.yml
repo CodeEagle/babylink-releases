@@ -732,6 +732,8 @@ jobs:
             [[ -f "$d/ref_screen.png" ]] && cp "$d/ref_screen.png" "$DIR/gate_${slug}_docs_screen.png"
             [[ -f "$d/app/screen_half.png" ]] && cp "$d/app/screen_half.png" "$DIR/gate_${slug}_app_screen.png"
             [[ -f "$d/app/motion.mp4" ]] && cp "$d/app/motion.mp4" "$DIR/gate_${slug}_app_motion.mp4"
+            # The docs demo beside the glass lab, in real time and four times slower, to watch.
+            [[ -f "$d/app/app.json" ]] && python3 ci-repo/tools/visual-gate/side_by_side.py "$d" "$DIR/gate_${slug}"
           done
           exit "$verdict"
 
