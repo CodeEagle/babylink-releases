@@ -83,6 +83,9 @@ def tap_any(x, y):
     return r
 
 
+# The status bar's height (pt) on the simulators the gate runs on, by screen size.
+SAFE_TOP = {(402, 874): 62, (440, 956): 62, (393, 852): 59, (430, 932): 59, (390, 844): 47, (428, 926): 47}
+
 warmed = False
 
 
@@ -175,7 +178,10 @@ for slug in slugs:
     m = max(0, min(a.margin, int((GUEST_WIDTH - w) / 2) - 1, int((vh / K - h) / 2) - 1))
     if band:
         # At the top end of the screen, as on the docs (no margin: the band is cut at the screen's edges).
-        left, top, m = vw - w * K, 0.0, 0
+        # Cut from the safe area's top edge down: the app keeps its toasts below the status bar,
+        # where the docs page, which has none, puts them at the screen's top.
+        left, top, m = vw - w * K, float(SAFE_TOP.get((round(vw), round(vh)), 0)), 0
+        print(f"{slug}: band cut from {top:g} pt (the safe area's top)", flush=True)
     box = (round((left - m * K) * DPR), round((top - m * K) * DPR), round((w + 2 * m) * K * DPR), round((h + 2 * m) * K * DPR))
     run("ffmpeg", "-hide_banner", "-loglevel", "error", "-y", "-i", screen, "-vf", crop_filter(box, (sw, sh), 1.5), os.path.join(app_dir, "rest.png"), check=True)
     run("ffmpeg", "-hide_banner", "-loglevel", "error", "-y", "-i", screen, "-vf", "scale=iw/2:ih/2:flags=area", os.path.join(app_dir, "screen_half.png"))
@@ -218,7 +224,7 @@ for slug in slugs:
             elif t["kind"] == "drag":
                 (x0, y0), (x1, y1) = pt(t["from"]), pt(t["to"])
                 dur = max(0.2, t["frames"] / fps * a.slow)
-                r = touch("axe", "swipe", "--start-x", str(x0), "--start-y", str(y0), "--end-x", str(x1), "--end-y", str(y1), "--duration", f"{dur:.2f}", "--delta", "4", "--udid", a.device)
+                r = touch("axe", "swipe", "--start-x", str(x0), "--start-y", str(y0), "--end-x", str(x1), "--end-y", str(y1), "--duration", f"{dur:.2f}", "--delta", "4", "--udid", a.device, tries=8, pause=0.8)
                 info["touches"].append({"drag": [x0, y0, x1, y1], "at": round(time.monotonic() - t0, 2), "ok": r.returncode == 0})
         time.sleep(meta.get("after", 1500) / 1000 * a.slow + 1.0)
         rec.send_signal(2)
