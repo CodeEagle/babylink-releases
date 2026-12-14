@@ -1,13 +1,13 @@
 {
   "repository": "CodeEagle/BabyLink",
   "branch": "claude/glass-engine-v2",
-  "source_sha": "e66afc04cf05d957c7e82bb5adb6fd0cf5076540",
+  "source_sha": "19e40db091cb0f8ebb8cc3630dfa47550239bdb0",
   "pocket_ref": "v0.1.46",
   "scenes": "glass_lab",
-  "note": "Glass lab: Checkbox, RangeSlider and Tabs on the ported glass, gated next to the docs demos with the button and Switch; side-by-side videos published.",
-  "updated_at": "2026-12-14T21:25:00+08:00",
+  "note": "Engine rebuild: gate the controls, Tabs, and the new engine Popover (morph) and Menu (grow).",
+  "updated_at": "2026-12-14T21:40:00+08:00",
   "pocket_guest_ref": "claude/glass-engine-v2",
-  "gate": "button,switch,checkbox,slider,tabs",
+  "gate": "button,switch,checkbox,slider,tabs,popover,menu",
   "gate_scheme": "dark",
   "interactions": false,
   "perf": "button"
