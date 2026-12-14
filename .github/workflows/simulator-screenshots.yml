@@ -52,8 +52,78 @@ defaults:
     shell: bash
 
 jobs:
+  # The visual gate's reference: each demo of the liquidglass.onemorethink.dev docs recorded frame
+  # by frame on a frozen clock (tools/visual-gate/docs_capture.mjs, built on the recorder of
+  # bilalgursen/liquid-glass), for the simulator job to hold the app's glass lab against.
+  # Runs when screenshot-target.json names demos under "gate".
+  docs-reference:
+    name: Visual gate reference (docs demos)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    outputs:
+      demos: ${{ steps.pick.outputs.demos }}
+    steps:
+      - name: Checkout CI runner repository
+        uses: actions/checkout@v4
+        with:
+          path: ci-repo
+          persist-credentials: false
+
+      - name: Pick the demos to gate
+        id: pick
+        run: |
+          set -euo pipefail
+          demos="$(python3 -c 'import json; print(json.load(open("ci-repo/screenshot-target.json")).get("gate", ""))' 2>/dev/null || true)"
+          if [[ -n "$demos" && ! "$demos" =~ ^[a-z0-9,-]+$ ]]; then
+            echo "::error::gate may only hold demo slugs (a-z, 0-9, dash) separated by commas, or all"
+            exit 1
+          fi
+          echo "demos=$demos" >> "$GITHUB_OUTPUT"
+          echo "Gate demos: ${demos:-none}"
+
+      - name: Checkout the liquid-glass recorder (bilalgursen/liquid-glass, MIT)
+        if: steps.pick.outputs.demos != ''
+        uses: actions/checkout@v4
+        with:
+          repository: bilalgursen/liquid-glass
+          ref: ce60ac1563d41a28db965233eeb793e6608b7774
+          path: liquid-glass
+          sparse-checkout: perf
+          persist-credentials: false
+
+      - name: Setup Node.js 24
+        if: steps.pick.outputs.demos != ''
+        uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+
+      - name: Record the docs demos
+        if: steps.pick.outputs.demos != ''
+        env:
+          DEMOS: ${{ steps.pick.outputs.demos }}
+        run: |
+          set -euo pipefail
+          # Chrome's sandbox needs unprivileged user namespaces, which Ubuntu 24.04 restricts.
+          sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0 || true
+          export CHROME="$(command -v google-chrome || command -v google-chrome-stable || command -v chromium)"
+          "$CHROME" --version
+          node ci-repo/tools/visual-gate/docs_capture.mjs --lg liquid-glass --url https://liquidglass.onemorethink.dev \
+            --out "$RUNNER_TEMP/gate" --demos "$DEMOS"
+          du -sh "$RUNNER_TEMP/gate"
+
+      - name: Upload the docs recordings
+        if: steps.pick.outputs.demos != ''
+        uses: actions/upload-artifact@v4
+        with:
+          name: visual-gate-docs
+          path: ${{ runner.temp }}/gate
+          retention-days: 3
+          if-no-files-found: error
+
   ios-simulator-screenshots:
     name: iOS simulator screenshots
+    needs: docs-reference
+    if: ${{ !cancelled() }}
     runs-on: macos-15
     timeout-minutes: 75
     env:
@@ -551,7 +621,60 @@ jobs:
           grep -E "Initial Pocket image resources|Unable to load Pocket image|Pocket 运行异常" "$out/simulator-app.log" | head -n 20 || true
           echo "Texture and asset errors in the app log:"
           grep -n -B8 -A4 -E "pocket\.texture|Unable to load asset|went stale|has no live core texture" "$out/simulator-app.log" | cut -c1-400 | head -n 120 || true
-          echo "dir=$out" >> "$GITHUB_OUTPUT"
+          {
+            echo "dir=$out"
+            echo "device=$device"
+          } >> "$GITHUB_OUTPUT"
+
+      - name: Download the docs recordings for the visual gate
+        id: gate_ref
+        if: needs.docs-reference.outputs.demos != '' && steps.shots.outputs.device != ''
+        continue-on-error: true
+        uses: actions/download-artifact@v4
+        with:
+          name: visual-gate-docs
+          path: ${{ runner.temp }}/gate
+
+      - name: Checkout the liquid-glass PNG coder for the visual gate
+        if: steps.gate_ref.outcome == 'success'
+        uses: actions/checkout@v4
+        with:
+          repository: bilalgursen/liquid-glass
+          ref: ce60ac1563d41a28db965233eeb793e6608b7774
+          path: liquid-glass
+          sparse-checkout: perf
+          persist-credentials: false
+
+      - name: Visual gate, record the app's glass lab the same way
+        if: steps.gate_ref.outcome == 'success'
+        continue-on-error: true
+        env:
+          DEVICE: ${{ steps.shots.outputs.device }}
+        run: |
+          set -euo pipefail
+          python3 ci-repo/tools/visual-gate/app_capture.py --gate "$RUNNER_TEMP/gate" --device "$DEVICE" --slow 4
+
+      - name: Visual gate, compare with the docs
+        id: gate
+        if: steps.gate_ref.outcome == 'success'
+        continue-on-error: true
+        env:
+          DIR: ${{ steps.shots.outputs.dir }}
+        run: |
+          set -uo pipefail
+          node ci-repo/tools/visual-gate/compare.mjs --lg liquid-glass --gate "$RUNNER_TEMP/gate" --out "$RUNNER_TEMP/gate-report"
+          verdict=$?
+          cat "$RUNNER_TEMP/gate-report/report.md" >> "$GITHUB_STEP_SUMMARY" || true
+          for f in "$RUNNER_TEMP"/gate-report/*; do cp "$f" "$DIR/gate_$(basename "$f")"; done
+          cp "$RUNNER_TEMP/gate/docs-summary.txt" "$DIR/gate_docs-summary.txt" || true
+          for d in "$RUNNER_TEMP"/gate/*/; do
+            slug="$(basename "$d")"
+            [[ -f "$d/app/app.json" ]] && cp "$d/app/app.json" "$DIR/gate_${slug}_app.json"
+            [[ -f "$d/ref_screen.png" ]] && cp "$d/ref_screen.png" "$DIR/gate_${slug}_docs_screen.png"
+            [[ -f "$d/app/screen_half.png" ]] && cp "$d/app/screen_half.png" "$DIR/gate_${slug}_app_screen.png"
+            [[ -f "$d/app/motion.mp4" ]] && cp "$d/app/motion.mp4" "$DIR/gate_${slug}_app_motion.mp4"
+          done
+          exit "$verdict"
 
       - name: Upload screenshots
         if: always() && steps.shots.outputs.dir != ''
@@ -572,7 +695,7 @@ jobs:
           set -euo pipefail
           tag="screens-${TARGET_SHA:0:7}-run${GITHUB_RUN_NUMBER}"
           shopt -s nullglob
-          files=("$DIR"/*.png "$DIR"/*.mp4 "$DIR"/*.log)
+          files=("$DIR"/*.png "$DIR"/*.mp4 "$DIR"/*.log "$DIR"/*.md "$DIR"/*.json "$DIR"/*.txt)
           gh release create "$tag" "${files[@]}" \
             --repo "$GITHUB_REPOSITORY" \
             --target "$GITHUB_SHA" \
@@ -580,6 +703,17 @@ jobs:
             --title "BabyLink simulator screenshots ${TARGET_SHA:0:7} (run ${GITHUB_RUN_NUMBER})" \
             --notes "Simulator screenshots and videos of BabyLink at ${TARGET_SHA}, from run ${GITHUB_RUN_ID}."
           echo "Published release $tag with ${#files[@]} files"
+
+      - name: Visual gate verdict
+        if: always() && steps.gate.outcome != 'skipped' && steps.gate.outcome != ''
+        env:
+          OUTCOME: ${{ steps.gate.outcome }}
+        run: |
+          if [[ "$OUTCOME" != "success" ]]; then
+            echo "::error::Visual gate: the glass lab does not match the docs closely enough (see gate_report.md in the release)"
+            exit 1
+          fi
+          echo "Visual gate passed"
 
       - name: Wipe private checkouts
         if: always()

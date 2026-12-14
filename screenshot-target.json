@@ -1,10 +1,11 @@
 {
   "repository": "CodeEagle/BabyLink",
   "branch": "claude/popup-morph-flat-bar",
-  "source_sha": "4b3297bd9c87dc08548d83692f8f7f7dc7a4bfc5",
+  "source_sha": "e76b6cf320e506363dcfc601c59a10e907f250f1",
   "pocket_ref": "v0.1.46",
   "scenes": "glass_lab",
-  "note": "BabyLink Liquid Glass demo page (4b3297b) on Pocket claude/popup-morph-flat-bar, popover tap fixed",
-  "updated_at": "2026-12-14T14:05:00+08:00",
-  "pocket_guest_ref": "claude/popup-morph-flat-bar"
+  "note": "BabyLink e76b6cf: glass lab mounts its sections one at a time; visual gate against the docs demos",
+  "updated_at": "2026-12-14T15:50:00+08:00",
+  "pocket_guest_ref": "claude/popup-morph-flat-bar",
+  "gate": "all"
 }
