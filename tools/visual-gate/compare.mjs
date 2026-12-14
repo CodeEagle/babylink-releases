@@ -216,7 +216,7 @@ for (const slug of readdirSync(gate).filter((n) => existsSync(path.join(gate, n,
   const appInfo = existsSync(path.join(dir, 'app', 'app.json')) ? JSON.parse(readFileSync(path.join(dir, 'app', 'app.json'), 'utf8')) : null
   const refRest = path.join(dir, 'ref', 'rest.png')
   const appRest = path.join(dir, 'app', 'rest.png')
-  const row = { slug, docs: meta.url, stage: `${meta.stage.w}x${meta.stage.h}` }
+  const row = { slug, docs: meta.url, stage: meta.stage ? `${meta.stage.w}x${meta.stage.h}` : '-' }
   if (!existsSync(refRest) || !existsSync(appRest)) {
     row.status = 'missing'
     row.note = !existsSync(refRest) ? `no docs recording${meta.error ? `: ${meta.error}` : ''}` : 'no app screenshot'

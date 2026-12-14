@@ -83,11 +83,11 @@ def warm_up(x, y):
     """The first touches after the simulator boots are often refused while axe finds its display:
     tap the page's empty edge until one goes through, before any recording starts."""
     global warmed
-    if warmed:
-        return
-    r = touch("axe", "tap", "-x", str(x), "-y", str(y), "--udid", a.device, tries=8, pause=3)
-    warmed = r.returncode == 0
-    print(f"axe warm-up tap {'went through' if warmed else 'was refused every time'}", flush=True)
+    # Before every demo, not only the first: after the app opens a new URL the first touches are
+    # refused again, and each refusal held the recorded touches up by seconds.
+    r = touch("axe", "tap", "-x", str(x), "-y", str(y), "--udid", a.device, tries=8 if not warmed else 5, pause=1.5)
+    warmed = warmed or r.returncode == 0
+    print(f"axe warm-up tap {'went through' if r.returncode == 0 else 'was refused every time'}", flush=True)
 
 
 def screenshot(path):

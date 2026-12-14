@@ -164,7 +164,8 @@ async function record(demo, folder, browser) {
     const glass = await tab.evaluate(`(() => { const g = document.createElement('canvas').getContext('webgl2'); return JSON.stringify({ webgl2: !!g, renderer: g ? String(g.getParameter(g.RENDERER)) : '', ready: document.querySelectorAll('[data-glass-ready]').length, hosts: document.querySelectorAll('[data-glass-host]').length }) })()`)
     console.log(`${demo.slug}: glass ${glass}`)
     const gl = JSON.parse(glass)
-    if (gl.hosts > 0 && gl.ready === 0) throw new Error(`${demo.slug}: the docs glass did not draw (WebGL2 ${gl.webgl2 ? 'on' : 'off'}), only the CSS fallback`)
+    if (gl.hosts > 0 && gl.ready === 0 && !gl.webgl2 && demo.lensOnly) throw new Error(`${demo.slug}: no WebGL2, so the docs lens cannot draw`)
+    if (gl.hosts > 0 && gl.ready === 0 && !demo.lensOnly) throw new Error(`${demo.slug}: the docs glass did not draw (WebGL2 ${gl.webgl2 ? 'on' : 'off'}), only the CSS fallback`)
 
     // The steps laid on frames.
     const acts = []

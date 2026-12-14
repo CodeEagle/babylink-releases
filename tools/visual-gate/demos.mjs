@@ -12,6 +12,8 @@
 // touches the same place of a stage of the same size: a demo laid out differently shows up as a
 // motion that never starts.
 //
+// `lensOnly`: the demo's glass draws only while it moves (Tabs' lens), so none is drawn at rest.
+//
 // A demo whose motion happens outside its stage (a toast stands at the top end of the screen) names
 // a `band` instead: a box of the screen, { anchor: 'top-end', w, h } in CSS px, which both sides
 // record in place of the stage. Its touches are kept as fractions of the screen (the stage stands
@@ -22,7 +24,7 @@ const outside = ['tap', { at: [0.07, 0.08] }]
 
 export const DEMOS = [
   { slug: 'popover', steps: [tap('button'), ['wait', 1400], outside], after: 1800 },
-  { slug: 'tabs', steps: [tap('[role=radio]', { text: 'Month' }), ['wait', 900], tap('[role=radio]', { text: 'Day' })], after: 1500 },
+  { slug: 'tabs', lensOnly: true, steps: [tap('[role=radio]', { text: 'Month' }), ['wait', 900], tap('[role=radio]', { text: 'Day' })], after: 1500 },
   { slug: 'menu', steps: [tap('button'), ['wait', 1400], outside], after: 1800 },
   { slug: 'dialog', steps: [tap('button'), ['wait', 1600], outside], after: 1800 },
   { slug: 'switch', steps: [tap('[role=switch]'), ['wait', 900], tap('[role=switch]')], after: 1200 },
