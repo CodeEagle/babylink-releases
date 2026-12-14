@@ -159,7 +159,9 @@ jobs:
     name: iOS simulator screenshots
     needs: docs-reference
     if: ${{ !cancelled() }}
-    runs-on: macos-15
+    # macos-15 went unassigned three runs in a row (GitHub: arm64 capacity); macOS 26 is the newer
+    # standard image, free on this public repository like macos-15.
+    runs-on: macos-26
     timeout-minutes: 75
     env:
       HAS_SSH_KEY: ${{ secrets.BABYLINK_SOURCE_KEY != '' }}
