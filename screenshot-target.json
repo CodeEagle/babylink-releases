@@ -5,7 +5,7 @@
   "pocket_ref": "v0.1.46",
   "scenes": "glass_lab",
   "note": "Glass engine v2: popover and menu row labels centred; toast stays as long as the docs when slowed.",
-  "updated_at": "2026-12-15T07:10:00+08:00",
+  "updated_at": "2026-12-15T07:20:00+08:00",
   "pocket_guest_ref": "claude/glass-engine-v2",
   "gate": "button,switch,checkbox,slider,tabs,popover,menu,dialog,toast",
   "gate_scheme": "dark",
