@@ -268,11 +268,27 @@ for (const slug of readdirSync(gate).filter((n) => existsSync(path.join(gate, n,
     const load = (files, get) => files.flatMap((f) => {
       try { return [{ f, img: get(f) }] } catch { return [] }
     })
-    const refMoving = thin(moving(load(refFiles, read), w, h))
-    const appMoving = thin(moving(load(appFiles, cut), w, h))
+    const span = (m) => (m.length > 1 ? m.at(-1).i - m[0].i : 0)
+    const refAll = moving(load(refFiles, read), w, h)
+    let appAll = moving(load(appFiles, cut), w, h)
+    // The app's recording can run on well past the docs' (a touch that hangs before it returns keeps
+    // the recorder going), and then shows what the docs never recorded, such as a toast leaving.
+    // So the app keeps only the docs' span of motion, timed from where each first moves, with a
+    // quarter more to spare for an app that is a little slower.
+    if (appInfo && refAll.length > 1 && appAll.length > 1) {
+      const limit = (span(refAll) / (meta.fps ?? 60)) * 1.25 * appInfo.fps * appInfo.slow
+      const start = appAll[0].i
+      const kept = appAll.filter((x) => x.i - start <= limit)
+      if (kept.length < appAll.length) {
+        row.appCut = appAll.length - kept.length
+        row.note = `${row.appCut} app frames past the docs' span left out`
+      }
+      appAll = kept
+    }
+    const refMoving = thin(refAll)
+    const appMoving = thin(appAll)
     row.refSteps = refMoving.length
     row.appSteps = appMoving.length
-    const span = (m) => (m.length > 1 ? m.at(-1).i - m[0].i : 0)
     row.refSeconds = +(span(refMoving) / (meta.fps ?? 60)).toFixed(2)
     if (appInfo) row.appSeconds = +(span(appMoving) / appInfo.fps / appInfo.slow).toFixed(2)
     if (appMoving.length < 3 || refMoving.length < 3) {
