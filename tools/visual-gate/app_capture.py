@@ -253,8 +253,11 @@ def capture_one(slug):
                 time.sleep(wait)
             if t["kind"] == "tap":
                 x, y = pt(t["at"])
+                # When the touch was sent ("sent") and when the touch call returned ("at"): axe can
+                # take seconds to return, so the touch lands somewhere between the two.
+                sent = round(time.monotonic() - t0, 2)
                 r = tap_any(x, y)
-                info["touches"].append({"tap": [x, y], "at": round(time.monotonic() - t0, 2), "ok": r.returncode == 0})
+                info["touches"].append({"tap": [x, y], "sent": sent, "at": round(time.monotonic() - t0, 2), "ok": r.returncode == 0})
             elif t["kind"] == "drag":
                 (x0, y0), (x1, y1) = pt(t["from"]), pt(t["to"])
                 dur = max(0.2, t["frames"] / fps * a.slow)

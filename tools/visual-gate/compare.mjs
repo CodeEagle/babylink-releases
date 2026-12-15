@@ -36,6 +36,9 @@ export const LIMITS = {
   // The docs frame furthest from rest (the menu open, the dialog up) against the app frame most
   // like it: a mean over the whole motion can pass while the open state is laid out wrong.
   peakSsim: [0.85, 0.7],
+  // The docs frame furthest from both ends of a motion (the middle of a morph) against the app
+  // frame most like it: how the surface looks on its way, not only where it starts and lands.
+  midSsim: [0.85, 0.7],
 }
 
 const read = (p) => decodePng(readFileSync(p))
@@ -270,55 +273,112 @@ for (const slug of readdirSync(gate).filter((n) => existsSync(path.join(gate, n,
     })
     const span = (m) => (m.length > 1 ? m.at(-1).i - m[0].i : 0)
     const refAll = moving(load(refFiles, read), w, h)
-    let appAll = moving(load(appFiles, cut), w, h)
+    const appAll = moving(load(appFiles, cut), w, h)
+    const num = (f) => Number(/f(\d+)\.png$/.exec(f)?.[1] ?? 0)
+    // Where each side's motion starts (its first frame that moves): side_by_side.py lines the
+    // two halves up by it, as the app's touch times say when the touch returned, not when it landed.
+    if (refAll.length > 1 && appAll.length > 1) {
+      writeFileSync(path.join(dir, 'motion.json'), JSON.stringify({ ref_first: num(refAll[1].f), app_first: num(appAll[1].f) }))
+    }
+    // A demo with more than one touch (a popover opened, then closed) is scored motion by motion:
+    // each side splits where it stood still longest, so a close the app plays wrong cannot hide
+    // behind an open that matches, and the close is never cut off by the open's span.
+    const parts = (all, count) => {
+      if (count < 2 || all.length < 4) return [all]
+      const moves = all.slice(1)
+      let gapAt = -1, gap = 0
+      for (let k = 1; k < moves.length; k++) {
+        const g = moves[k].i - moves[k - 1].i
+        if (g > gap) { gap = g; gapAt = k }
+      }
+      if (gapAt < 2 || moves.length - gapAt < 2) return [all]
+      // The close starts from the open state: the last frame before the gap.
+      return [[all[0], ...moves.slice(0, gapAt)], moves.slice(gapAt - 1)]
+    }
+    const taps = meta.touches.length
+    const refParts = parts(refAll, taps)
+    let appParts = parts(appAll, taps)
+    if (refParts.length !== appParts.length) {
+      row.note = `the docs moved in ${refParts.length} part(s), the app in ${appParts.length}`
+      appParts = refParts.length === 1 ? [appAll] : appParts
+    }
     // The app's recording can run on well past the docs' (a touch that hangs before it returns keeps
     // the recorder going), and then shows what the docs never recorded, such as a toast leaving.
-    // So the app keeps only the docs' span of motion, timed from where each first moves, with a
-    // quarter more to spare for an app that is a little slower.
-    // The first kept frame is always the first frame of the recording, still at rest; the motion
-    // starts at the second, however long the recording waited for its touch.
-    if (appInfo && refAll.length > 2 && appAll.length > 2) {
-      const refSpan = (refAll.at(-1).i - refAll[1].i) / (meta.fps ?? 60)
+    // So each part of the app keeps only its docs part's span of motion, timed from where each
+    // first moves, with a quarter more to spare for an app that is a little slower.
+    // The first kept frame of a part is still (at rest, or the open state); the motion starts at the second.
+    const trim = (ref, app) => {
+      if (!appInfo || ref.length < 3 || app.length < 3) return app
+      const refSpan = (ref.at(-1).i - ref[1].i) / (meta.fps ?? 60)
       const limit = (refSpan * 1.25 + 0.25) * appInfo.fps * appInfo.slow
-      const start = appAll[1].i
-      const kept = [appAll[0], ...appAll.slice(1).filter((x) => x.i - start <= limit)]
-      if (kept.length < appAll.length) {
-        row.appCut = appAll.length - kept.length
-        row.note = `${row.appCut} app frames past the docs' span left out`
-      }
-      appAll = kept
+      const start = app[1].i
+      const kept = [app[0], ...app.slice(1).filter((x) => x.i - start <= limit)]
+      if (kept.length < app.length) row.appCut = (row.appCut ?? 0) + app.length - kept.length
+      return kept
     }
-    const refMoving = thin(refAll)
-    const appMoving = thin(appAll)
-    row.refSteps = refMoving.length
-    row.appSteps = appMoving.length
-    row.refSeconds = +(span(refMoving) / (meta.fps ?? 60)).toFixed(2)
-    if (appInfo) row.appSeconds = +(span(appMoving) / appInfo.fps / appInfo.slow).toFixed(2)
-    if (appMoving.length < 3 || refMoving.length < 3) {
-      row.motionSsim = 0
-      row.note = appMoving.length < 3 ? 'nothing moved in the app (the touch missed, or the demo is laid out differently)' : 'the docs demo did not move'
-      motionGrade = 'off'
-    } else {
-      const { path: p, mean } = warp(refMoving, appMoving, w, h)
-      row.motionSsim = +mean.toFixed(3)
-      motionGrade = grade(row.motionSsim, LIMITS.motionSsim)
-      const far = (m) => {
-        let best = 0, bi = 0
-        m.forEach((x, k) => {
-          let d = 0
-          for (let q = 0; q < x.l.length; q++) d += Math.abs(x.l[q] - m[0].l[q])
-          if (d > best) { best = d; bi = k }
-        })
-        return bi
+    const names = refParts.length > 1 ? ['open', 'close'] : ['']
+    const far = (m, from) => {
+      let best = 0, bi = 0
+      m.forEach((x, k) => {
+        let d = 0
+        for (let q = 0; q < x.l.length; q++) d += Math.abs(x.l[q] - from.l[q])
+        if (d > best) { best = d; bi = k }
+      })
+      return bi
+    }
+    const dist = (a, b) => {
+      let d = 0
+      for (let q = 0; q < a.l.length; q++) d += Math.abs(a.l[q] - b.l[q])
+      return d
+    }
+    const scores = []
+    let refSteps = 0, appSteps = 0, refSecs = 0, appSecs = 0
+    for (let k = 0; k < refParts.length; k++) {
+      const refMoving = thin(refParts[k])
+      const appMoving = thin(trim(refParts[k], appParts[Math.min(k, appParts.length - 1)]))
+      refSteps += refMoving.length
+      appSteps += appMoving.length
+      refSecs += span(refMoving) / (meta.fps ?? 60)
+      if (appInfo) appSecs += span(appMoving) / appInfo.fps / appInfo.slow
+      if (appMoving.length < 3 || refMoving.length < 3) {
+        scores.push({ name: names[k], motion: 0, peak: 0, mid: 0, off: appMoving.length < 3 ? 'app' : 'docs' })
+        continue
       }
-      const peak = refMoving[far(refMoving)]
-      row.peakSsim = +Math.max(...appMoving.map((x) => ssim(peak.l, x.l, w, h))).toFixed(3)
-      motionGrade = worst(motionGrade, grade(row.peakSsim, LIMITS.peakSsim))
+      const { path: p, mean } = warp(refMoving, appMoving, w, h)
+      // The docs frame furthest from where this motion starts (the menu open, the dialog up).
+      const peak = refMoving[far(refMoving, refMoving[0])]
+      const peakSsim = Math.max(...appMoving.map((x) => ssim(peak.l, x.l, w, h)))
+      // And the frame furthest from both its ends: the middle of the morph, where a surface that
+      // shows its content too early or too sharp differs most, though both ends match.
+      let mi = 0, mbest = -1
+      refMoving.forEach((x, q) => {
+        const d = Math.min(dist(x, refMoving[0]), dist(x, refMoving.at(-1)))
+        if (d > mbest) { mbest = d; mi = q }
+      })
+      const midSsim = Math.max(...appMoving.map((x) => ssim(refMoving[mi].l, x.l, w, h)))
+      scores.push({ name: names[k], motion: mean, peak: peakSsim, mid: midSsim })
       // Eight moments of the docs motion over the app frames matched to them.
-      const picks = [...new Set(Array.from({ length: 8 }, (_, k) => Math.round((k * (refMoving.length - 1)) / 7)))]
+      const picks = [...new Set(Array.from({ length: 8 }, (_, q) => Math.round((q * (refMoving.length - 1)) / 7)))]
       const pairs = picks.map((ri) => [refMoving[ri].img, appMoving[(p.find(([a]) => a === ri) ?? [0, 0])[1]].img])
       const motion = stack([strip(pairs.map(([r]) => r)), strip(pairs.map(([, a]) => a))])
-      writeFileSync(path.join(out, `${slug}_motion.png`), encodePng(motion.width, motion.height, motion.data))
+      writeFileSync(path.join(out, `${slug}_motion${k ? '_' + names[k] : ''}.png`), encodePng(motion.width, motion.height, motion.data))
+    }
+    row.refSteps = refSteps
+    row.appSteps = appSteps
+    row.refSeconds = +refSecs.toFixed(2)
+    if (appInfo) row.appSeconds = +appSecs.toFixed(2)
+    if (row.appCut) row.note = [row.note, `${row.appCut} app frames past the docs' span left out`].filter(Boolean).join('; ')
+    const lowest = (key) => Math.min(...scores.map((x) => x[key]))
+    row.motionSsim = +lowest('motion').toFixed(3)
+    row.peakSsim = +lowest('peak').toFixed(3)
+    row.midSsim = +lowest('mid').toFixed(3)
+    if (scores.some((x) => x.off)) {
+      const x = scores.find((y) => y.off)
+      row.note = [row.note, x.off === 'app' ? `nothing moved in the app${x.name ? ' (' + x.name + ')' : ''} (the touch missed, or the demo is laid out differently)` : 'the docs demo did not move'].filter(Boolean).join('; ')
+      motionGrade = 'off'
+    } else {
+      motionGrade = worst(grade(row.motionSsim, LIMITS.motionSsim), grade(row.peakSsim, LIMITS.peakSsim), grade(row.midSsim, LIMITS.midSsim))
+      if (scores.length > 1) row.note = [row.note, scores.map((x) => `${x.name} ${x.motion.toFixed(3)}/${x.peak.toFixed(3)}/${x.mid.toFixed(3)}`).join(', ')].filter(Boolean).join('; ')
     }
   }
   row.status = worst(restGrade, motionGrade)
@@ -328,11 +388,11 @@ for (const slug of readdirSync(gate).filter((n) => existsSync(path.join(gate, n,
 const md = [
   '# Visual gate: BabyLink glass lab against liquidglass.onemorethink.dev/docs',
   '',
-  `Limits: at rest SSIM >= ${LIMITS.restSsim[0]} and colour difference <= ${LIMITS.restDelta[0]} is a match (>= ${LIMITS.restSsim[1]} / <= ${LIMITS.restDelta[1]} close); in motion mean SSIM along the matched frames >= ${LIMITS.motionSsim[0]} (>= ${LIMITS.motionSsim[1]} close); the docs frame furthest from rest against the app frame most like it, SSIM >= ${LIMITS.peakSsim[0]} (>= ${LIMITS.peakSsim[1]} close).`,
+  `Limits: at rest SSIM >= ${LIMITS.restSsim[0]} and colour difference <= ${LIMITS.restDelta[0]} is a match (>= ${LIMITS.restSsim[1]} / <= ${LIMITS.restDelta[1]} close); in motion mean SSIM along the matched frames >= ${LIMITS.motionSsim[0]} (>= ${LIMITS.motionSsim[1]} close); the docs frame furthest from rest against the app frame most like it, SSIM >= ${LIMITS.peakSsim[0]} (>= ${LIMITS.peakSsim[1]} close); the docs frame furthest from both ends of a motion (the middle of a morph) against the app frame most like it, SSIM >= ${LIMITS.midSsim[0]} (>= ${LIMITS.midSsim[1]} close). A demo touched more than once is scored motion by motion (open, close), each by its lowest figure.`,
   '',
-  '| Demo | Status | Rest SSIM | Colour diff | Motion SSIM | Peak SSIM | Frames docs/app | Note |',
-  '| --- | --- | --- | --- | --- | --- | --- | --- |',
-  ...results.map((r) => `| ${r.slug} | ${r.status} | ${r.restSsim ?? ''} | ${r.restDelta ?? ''} | ${r.motionSsim ?? ''} | ${r.peakSsim ?? ''} | ${r.refSteps ?? ''}${r.appSteps !== undefined ? '/' + r.appSteps : ''} | ${r.note ?? ''} |`),
+  '| Demo | Status | Rest SSIM | Colour diff | Motion SSIM | Peak SSIM | Mid SSIM | Frames docs/app | Note |',
+  '| --- | --- | --- | --- | --- | --- | --- | --- | --- |',
+  ...results.map((r) => `| ${r.slug} | ${r.status} | ${r.restSsim ?? ''} | ${r.restDelta ?? ''} | ${r.motionSsim ?? ''} | ${r.peakSsim ?? ''} | ${r.midSsim ?? ''} | ${r.refSteps ?? ''}${r.appSteps !== undefined ? '/' + r.appSteps : ''} | ${r.note ?? ''} |`),
   '',
   'Pictures: <slug>_rest.png is docs | app | where they differ (red); <slug>_motion.png is the docs motion (top) over the app frames matched to it (bottom).',
 ]

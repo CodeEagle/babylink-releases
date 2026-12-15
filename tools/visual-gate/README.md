@@ -15,7 +15,11 @@ https://liquidglass.onemorethink.dev/docs, demo by demo, at rest and in motion.
 3. `compare.mjs` finds the stage in the app's picture, then scores
    - at rest: SSIM on lightness (1 = the same picture) and the mean colour difference (0-255);
    - in motion: the moving frames of both, matched in order (dynamic time warping on SSIM), scored
-     by the mean SSIM along the match, plus how long each motion takes.
+     by the mean SSIM along the match, plus how long each motion takes; the docs frame furthest
+     from rest (peak) and the one furthest from both ends of the motion (mid, the middle of a
+     morph) must each have an app frame like it. A demo touched more than once (a popover opened,
+     then closed) is split where each side stands still longest and scored motion by motion, so
+     the close is compared too.
    Each demo is a match, close or off (limits in `LIMITS`); the run fails when any is off.
    It writes `report.md`, `report.json`, `<slug>_rest.png` (docs | app | difference) and
    `<slug>_motion.png` (docs moments over the app frames matched to them).

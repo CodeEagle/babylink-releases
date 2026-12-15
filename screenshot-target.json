@@ -1,14 +1,14 @@
 {
   "repository": "CodeEagle/BabyLink",
   "branch": "claude/glass-engine-v2",
-  "source_sha": "1af7f6d23f34d49bb02e5995a287801de54b276d",
+  "source_sha": "6238968b115b3f44177ab4d86bd33bd8d19534c1",
   "pocket_ref": "v0.1.46",
   "scenes": "glass_lab",
-  "note": "Frame times with the glass kept moving, reference shader and faster path, on the current engine.",
-  "updated_at": "2026-12-15T15:05:00+08:00",
+  "note": "Popover: content comes into focus out of a blur and fits the round glass, label goes at the press; gate scores open and close apart, with a mid-morph check.",
+  "updated_at": "2026-12-16T08:20:00+08:00",
   "pocket_guest_ref": "claude/glass-engine-v2",
-  "gate": "button",
+  "gate": "popover",
   "gate_scheme": "dark",
   "interactions": false,
-  "perf": "button"
+  "perf": ""
 }
