@@ -749,6 +749,10 @@ jobs:
         env:
           DIR: ${{ steps.shots.outputs.dir }}
         run: |
+          # A recording that the last step's time limit cut off can still be writing: stop it first.
+          pkill -f "simctl io .* recordVideo" || true
+          pkill -x ffmpeg || true
+          sleep 3
           set +e -uo pipefail
           verdict=0
           node ci-repo/tools/visual-gate/compare.mjs --lg liquid-glass --gate "$RUNNER_TEMP/gate" --out "$RUNNER_TEMP/gate-report" || verdict=$?

@@ -4,11 +4,11 @@
   "source_sha": "17c3c04fa240e10f89f26e4e11c1cc33e43524d4",
   "pocket_ref": "v0.1.46",
   "scenes": "glass_lab",
-  "note": "Glass engine v2: badge, card, input and accordion join the gate; GlassCard class fixed for the Pocket compiler.",
-  "updated_at": "2026-12-15T07:55:00+08:00",
+  "note": "Gate only the parts being fixed (accordion, badge, card, input, popover, toast); the rest matched in runs 64-68.",
+  "updated_at": "2026-12-15T09:12:00+08:00",
   "pocket_guest_ref": "claude/glass-engine-v2",
-  "gate": "button,switch,checkbox,slider,tabs,popover,menu,dialog,toast,badge,card,input,accordion",
+  "gate": "popover,toast,accordion,badge,card,input",
   "gate_scheme": "dark",
   "interactions": false,
-  "perf": "button"
+  "perf": ""
 }

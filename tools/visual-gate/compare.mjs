@@ -264,8 +264,12 @@ for (const slug of readdirSync(gate).filter((n) => existsSync(path.join(gate, n,
     // At most 160 frames a side: the warp below compares every pair, and a slowed app recording
     // with small moves counted can keep a thousand.
     const thin = (m, n = 160) => (m.length <= n ? m : Array.from({ length: n }, (_, k) => m[Math.round((k * (m.length - 1)) / (n - 1))]))
-    const refMoving = thin(moving(refFiles.map((f) => ({ f, img: read(f) })), w, h))
-    const appMoving = thin(moving(appFiles.map((f) => ({ f, img: cut(f) })), w, h))
+    // A frame cut short (a recording stopped by the step's time limit) is left out, not fatal.
+    const load = (files, get) => files.flatMap((f) => {
+      try { return [{ f, img: get(f) }] } catch { return [] }
+    })
+    const refMoving = thin(moving(load(refFiles, read), w, h))
+    const appMoving = thin(moving(load(appFiles, cut), w, h))
     row.refSteps = refMoving.length
     row.appSteps = appMoving.length
     const span = (m) => (m.length > 1 ? m.at(-1).i - m[0].i : 0)

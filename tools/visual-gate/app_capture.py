@@ -26,6 +26,7 @@ ap.add_argument("--fps", type=int, default=30)
 ap.add_argument("--demos", default="")
 ap.add_argument("--perf", default="", help="a demo slug whose glass to keep moving while frame times are read, once with the reference shader as it is (fast=0) and once with the faster path (fast=1)")
 ap.add_argument("--perf-seconds", type=float, default=12.0)
+ap.add_argument("--budget", type=float, default=45, help="minutes after which no new demo is started")
 a = ap.parse_args()
 DPR = 3
 
@@ -265,7 +266,13 @@ def capture_one(slug):
     print(f"{slug}: stage {w}x{h} at ({left:.1f}, {top:.1f}) pt, {info.get('frames', 0)} frames, touches {info['touches']}", flush=True)
 
 
+started = time.time()
 for slug in slugs:
+    # Leave the step's 60 minutes room to finish cleanly: a demo cut off by the time limit leaves
+    # half-written clips that break the comparison and the release.
+    if time.time() - started > a.budget * 60:
+        print(f"::warning::{slug} and later demos skipped: {a.budget} minutes of recording used", flush=True)
+        break
     try:
         capture_one(slug)
     except SystemExit as e:
