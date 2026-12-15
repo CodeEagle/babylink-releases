@@ -231,6 +231,7 @@ def capture_one(slug):
             if "Recording started" in open(log.name).read():
                 break
             time.sleep(0.2)
+        rec_started = time.monotonic()
         time.sleep(0.8)
         # Touches that went through before the recorder started are often refused once it runs:
         # tap the page's empty edge again until one goes through while it records.
@@ -241,6 +242,8 @@ def capture_one(slug):
         else:
             pt = lambda f: (round(left + f[0] * w * K), round(top + f[1] * h * K))
         t0 = time.monotonic()
+        # Where the touches' clock starts in the recording (side_by_side.py lines the halves up by it).
+        info["t0_in_recording"] = round(t0 - rec_started, 2)
         first = touches[0]["frame"]
         fps = meta.get("fps", 60)
         for t in touches:

@@ -30,8 +30,8 @@ app_rate = app_fps * slow
 lead = 0.5
 first = lambda names: int(names[0][1:5])
 ref_start = max(first(ref_frames), int(meta["touches"][0]["frame"] - lead * ref_fps))
-# The recording starts about 0.8 s (of the slowed clock) before the clock the taps were timed on.
-app_start = max(first(app_frames), int((0.8 + app["touches"][0]["at"]) * app_fps - lead * app_rate))
+# Where the clock the taps were timed on starts in the recording (0.8 s in older recordings).
+app_start = max(first(app_frames), int((app.get("t0_in_recording", 0.8) + app["touches"][0]["at"]) * app_fps - lead * app_rate))
 ref_len = (first(ref_frames) + len(ref_frames) - ref_start) / ref_fps
 app_len = (first(app_frames) + len(app_frames) - app_start) / app_rate
 length = max(0.5, min(ref_len, app_len))
