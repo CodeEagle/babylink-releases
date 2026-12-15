@@ -1,8 +1,8 @@
 {
   "repository": "CodeEagle/BabyLink",
-  "source_sha": "e76b6cf320e506363dcfc601c59a10e907f250f1",
+  "source_sha": "1af7f6d23f34d49bb02e5995a287801de54b276d",
   "pocket_ref": "v0.1.46",
-  "pocket_guest_ref": "claude/popup-morph-flat-bar",
-  "note": "BabyLink e76b6cf: the Liquid Glass demo page opens without stopping the app (sections mount one at a time)",
-  "updated_at": "2026-12-14T16:50:00+08:00"
+  "pocket_guest_ref": "claude/glass-engine-v2",
+  "note": "BabyLink 1af7f6d: Liquid Glass rebuilt from the two reference repos, dark redesign, glass tabs for segment bars",
+  "updated_at": "2026-12-15T22:10:00+09:00"
 }
