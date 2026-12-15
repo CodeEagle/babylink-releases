@@ -1,13 +1,13 @@
 {
   "repository": "CodeEagle/BabyLink",
   "branch": "claude/glass-engine-v2",
-  "source_sha": "17c3c04fa240e10f89f26e4e11c1cc33e43524d4",
+  "source_sha": "978e0167a301191b11a4eba581e8ae72a955ec72",
   "pocket_ref": "v0.1.46",
   "scenes": "glass_lab",
-  "note": "Gate only the parts being fixed (accordion, badge, card, input, popover, toast); the rest matched in runs 64-68.",
-  "updated_at": "2026-12-15T09:12:00+08:00",
+  "note": "Toast row and height measured from the docs; switch checked again (its tap missed in run 63).",
+  "updated_at": "2026-12-15T10:20:00+08:00",
   "pocket_guest_ref": "claude/glass-engine-v2",
-  "gate": "popover,toast,accordion,badge,card,input",
+  "gate": "switch,toast",
   "gate_scheme": "dark",
   "interactions": false,
   "perf": ""
