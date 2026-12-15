@@ -4,10 +4,10 @@
   "source_sha": "9cfc53d06fa3d1f100e9fef6747051fda3acdb74",
   "pocket_ref": "v0.1.46",
   "scenes": "glass_lab",
-  "note": "Again: in run 74 the toast tap was refused and the badge shot caught the accordion still on screen.",
-  "updated_at": "2026-12-15T13:40:00+08:00",
+  "note": "Simulator taps: warm up again once recording runs, and never repeat a tap that may have landed.",
+  "updated_at": "2026-12-15T14:05:00+08:00",
   "pocket_guest_ref": "claude/glass-engine-v2",
-  "gate": "badge,toast",
+  "gate": "popover,switch,toast",
   "gate_scheme": "dark",
   "interactions": false,
   "perf": ""

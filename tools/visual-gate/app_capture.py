@@ -86,12 +86,19 @@ def tap_any(x, y):
     ways = [("axe", "tap", "-x", str(x), "-y", str(y), "--udid", a.device),
             ("axe", "touch", "-x", str(x), "-y", str(y), "--down", "--up", "--delay", "0.05", "--udid", a.device)]
     r = None
-    for i in range(6):
+    for i in range(10):
         r = touch(*ways[i % 2], tries=1)
         if r.returncode == 0:
             return r
-        print(f"axe {ways[i % 2][1]} refused ({i + 1}/6): {(r.stdout or '').strip()[-200:]}", flush=True)
-        time.sleep(0.5)
+        out = (r.stdout or "").strip()
+        # "Input stopped. Some input may have been sent; it was not repeated": the touch may well
+        # have landed, and a second one would press the control again (a switch back off, a
+        # second toast), so count it as sent.
+        if "may have been sent" in out:
+            print(f"axe {ways[i % 2][1]} stopped part way; counted as sent, not repeated", flush=True)
+            return subprocess.CompletedProcess(r.args, 0, stdout=out)
+        print(f"axe {ways[i % 2][1]} refused ({i + 1}/10): {out[-200:]}", flush=True)
+        time.sleep(0.5 + 0.15 * i)
     return r
 
 
@@ -225,6 +232,10 @@ def capture_one(slug):
                 break
             time.sleep(0.2)
         time.sleep(0.8)
+        # Touches that went through before the recorder started are often refused once it runs:
+        # tap the page's empty edge again until one goes through while it records.
+        warm_up(8, round(vh / 2))
+        time.sleep(0.5)
         if meta.get("touch_space") == "screen":
             pt = lambda f: (round(f[0] * vw), round(f[1] * vh))
         else:
