@@ -3,12 +3,12 @@
   "branch": "claude/glass-engine-v2",
   "source_sha": "1af7f6d23f34d49bb02e5995a287801de54b276d",
   "pocket_ref": "v0.1.46",
-  "scenes": "glass_lab layoutDark_health_liquid_glass layoutDark_growth_liquid_glass layoutDark_settings_liquid_glass layoutDark_feeding_liquid_glass layout_growth_liquid_glass",
-  "note": "Segment bars in the Liquid Glass style use the library's glass tabs; tabs gate checks the docs control is unchanged.",
-  "updated_at": "2026-12-15T14:30:00+08:00",
+  "scenes": "glass_lab",
+  "note": "Frame times with the glass kept moving, reference shader and faster path, on the current engine.",
+  "updated_at": "2026-12-15T15:05:00+08:00",
   "pocket_guest_ref": "claude/glass-engine-v2",
-  "gate": "tabs",
+  "gate": "button",
   "gate_scheme": "dark",
   "interactions": false,
-  "perf": ""
+  "perf": "button"
 }
