@@ -275,10 +275,13 @@ for (const slug of readdirSync(gate).filter((n) => existsSync(path.join(gate, n,
     // the recorder going), and then shows what the docs never recorded, such as a toast leaving.
     // So the app keeps only the docs' span of motion, timed from where each first moves, with a
     // quarter more to spare for an app that is a little slower.
-    if (appInfo && refAll.length > 1 && appAll.length > 1) {
-      const limit = (span(refAll) / (meta.fps ?? 60)) * 1.25 * appInfo.fps * appInfo.slow
-      const start = appAll[0].i
-      const kept = appAll.filter((x) => x.i - start <= limit)
+    // The first kept frame is always the first frame of the recording, still at rest; the motion
+    // starts at the second, however long the recording waited for its touch.
+    if (appInfo && refAll.length > 2 && appAll.length > 2) {
+      const refSpan = (refAll.at(-1).i - refAll[1].i) / (meta.fps ?? 60)
+      const limit = (refSpan * 1.25 + 0.25) * appInfo.fps * appInfo.slow
+      const start = appAll[1].i
+      const kept = [appAll[0], ...appAll.slice(1).filter((x) => x.i - start <= limit)]
       if (kept.length < appAll.length) {
         row.appCut = appAll.length - kept.length
         row.note = `${row.appCut} app frames past the docs' span left out`
