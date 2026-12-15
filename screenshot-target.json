@@ -4,10 +4,10 @@
   "source_sha": "9cfc53d06fa3d1f100e9fef6747051fda3acdb74",
   "pocket_ref": "v0.1.46",
   "scenes": "glass_lab",
-  "note": "Gate keeps only the docs' span of the app's motion (a hung tap let the app record its toast leaving).",
-  "updated_at": "2026-12-15T12:52:00+08:00",
+  "note": "Again: in run 74 the toast tap was refused and the badge shot caught the accordion still on screen.",
+  "updated_at": "2026-12-15T13:40:00+08:00",
   "pocket_guest_ref": "claude/glass-engine-v2",
-  "gate": "toast",
+  "gate": "badge,toast",
   "gate_scheme": "dark",
   "interactions": false,
   "perf": ""
