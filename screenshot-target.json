@@ -4,10 +4,10 @@
   "source_sha": "3e127f8d912254bbb8ddc1ff8e29f47734a9ca5c",
   "pocket_ref": "v0.1.46",
   "scenes": "glass_lab",
-  "note": "Popover: content painted at a trace from the press (first paint stalled mid-open)",
-  "updated_at": "2026-12-16T10:55:00+08:00",
+  "note": "Full glass comparison: every demo against the docs",
+  "updated_at": "2026-12-16T17:42:00+08:00",
   "pocket_guest_ref": "claude/glass-engine-v2",
-  "gate": "popover",
+  "gate": "all",
   "gate_scheme": "dark",
   "interactions": false,
   "perf": ""
