@@ -728,7 +728,7 @@ jobs:
           persist-credentials: false
 
       - name: Visual gate, record the app's glass lab the same way
-        timeout-minutes: 60
+        timeout-minutes: 80
         if: steps.gate_ref.outcome == 'success'
         continue-on-error: true
         env:
