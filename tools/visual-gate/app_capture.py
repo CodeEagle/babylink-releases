@@ -86,6 +86,7 @@ def tap_any(x, y):
     ways = [("axe", "tap", "-x", str(x), "-y", str(y), "--udid", a.device),
             ("axe", "touch", "-x", str(x), "-y", str(y), "--down", "--up", "--delay", "0.05", "--udid", a.device)]
     r = None
+    lost = 0
     for i in range(10):
         r = touch(*ways[i % 2], tries=1)
         if r.returncode == 0:
@@ -98,6 +99,12 @@ def tap_any(x, y):
             print(f"axe {ways[i % 2][1]} stopped part way; counted as sent, not repeated", flush=True)
             return subprocess.CompletedProcess(r.args, 0, stdout=out)
         print(f"axe {ways[i % 2][1]} refused ({i + 1}/10): {out[-200:]}", flush=True)
+        # Run 94: once axe "could not establish simulator input" it never came back in that demo,
+        # and ten refusals of ~40 s each cost seven minutes per touch: stop after four in a row.
+        lost = lost + 1 if "could not establish" in out else 0
+        if lost >= 4:
+            print("axe has no simulator input; this touch is given up", flush=True)
+            break
         time.sleep(0.5 + 0.15 * i)
     return r
 
@@ -168,8 +175,10 @@ def crop_filter(box, screen, out_scale):
 
 slugs = sorted(d for d in os.listdir(a.gate) if os.path.isfile(os.path.join(a.gate, d, "meta.json")))
 if a.demos:
-    keep = set(a.demos.replace(",", " ").split())
-    slugs = [s for s in slugs if s in keep]
+    # In the order the gate names them, so the demos asked for first are recorded first when the
+    # simulator is slow and the budget runs out.
+    order = a.demos.replace(",", " ").split()
+    slugs = [s for s in order if s in slugs]
 
 def capture_one(slug):
     global K  # crop_filter reads the screen's scale
@@ -219,7 +228,13 @@ def capture_one(slug):
     if touches:
         if not warm_up(8, round(vh / 2)):
             reboot(url)
-            warm_up(8, round(vh / 2))
+            if not warm_up(8, round(vh / 2)):
+                # Run 94 spent 25 minutes a demo sending touches nobody received: with no input
+                # after a fresh boot, record no motion for this demo and keep the time for the next.
+                print(f"::warning::{slug}: the simulator takes no touches even after a fresh boot; motion skipped", flush=True)
+                info["input_lost"] = True
+                json.dump(info, open(os.path.join(app_dir, "app.json"), "w"), indent=2)
+                return
         time.sleep(1.5)
         for old in os.listdir(app_dir):
             if old.startswith("f") and old.endswith(".png"):
