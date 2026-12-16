@@ -1,13 +1,13 @@
 {
   "repository": "CodeEagle/BabyLink",
   "branch": "claude/glass-engine-v2",
-  "source_sha": "1205bd3cc17620d1a022e2210d01b2f3b8bbabf7",
+  "source_sha": "a69d871d8e84ca21b28aa8366e518a3ce0e0984b",
   "pocket_ref": "v0.1.46",
   "scenes": "glass_lab",
-  "note": "Tabs: rolling digits now shrink and blur like the docs",
-  "updated_at": "2026-12-16T21:05:00+08:00",
+  "note": "Tabs digits shrink and blur; popover label comes back blurred",
+  "updated_at": "2026-12-16T21:25:00+08:00",
   "pocket_guest_ref": "claude/glass-engine-v2",
-  "gate": "tabs",
+  "gate": "tabs,popover",
   "gate_scheme": "dark",
   "interactions": false,
   "perf": ""
