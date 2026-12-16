@@ -25,6 +25,8 @@ const opt = (name, fallback) => (args.includes(`--${name}`) ? args[args.indexOf(
 const lg = path.resolve(opt('lg', 'liquid-glass'))
 const gate = path.resolve(opt('gate', 'gate'))
 const out = path.resolve(opt('out', path.join(gate, 'report')))
+// Only these demos (comma separated), when given: the gate folder can hold more from today's cache.
+const only = new Set(String(opt('demos', '')).split(/[ ,]+/).filter(Boolean))
 const { decodePng, encodePng } = await import(pathToFileURL(path.join(lg, 'perf/lib/png.mjs')).href)
 
 export const LIMITS = {
@@ -227,7 +229,7 @@ function locate(R, A) {
 
 mkdirSync(out, { recursive: true })
 const results = []
-for (const slug of readdirSync(gate).filter((n) => existsSync(path.join(gate, n, 'meta.json'))).sort()) {
+for (const slug of readdirSync(gate).filter((n) => existsSync(path.join(gate, n, 'meta.json')) && (!only.size || only.has(n))).sort()) {
   const dir = path.join(gate, slug)
   const meta = JSON.parse(readFileSync(path.join(dir, 'meta.json'), 'utf8'))
   const appInfo = existsSync(path.join(dir, 'app', 'app.json')) ? JSON.parse(readFileSync(path.join(dir, 'app', 'app.json'), 'utf8')) : null

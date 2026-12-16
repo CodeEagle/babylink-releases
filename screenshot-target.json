@@ -1,13 +1,13 @@
 {
   "repository": "CodeEagle/BabyLink",
   "branch": "claude/glass-engine-v2",
-  "source_sha": "62166bf6cfea71551b475992859ea5f8a650856a",
+  "source_sha": "432401717cae557ba5d07f0150c3d52520ebb82b",
   "pocket_ref": "v0.1.46",
   "scenes": "glass_lab",
-  "note": "Tabs drum, popover label blur, exact eases, menu icons, list blur and press light, glass clips, softer backdrop read",
-  "updated_at": "2026-12-16T21:12:00+08:00",
+  "note": "Menu clip rounded, popover rows and pause, tabs and toast recorded; app records only the gated demos",
+  "updated_at": "2026-12-16T22:40:00+08:00",
   "pocket_guest_ref": "claude/glass-engine-v2",
-  "gate": "tabs,popover,toast,dialog,menu,button",
+  "gate": "popover,menu,tabs,toast,dialog",
   "gate_scheme": "dark",
   "interactions": false,
   "perf": ""
