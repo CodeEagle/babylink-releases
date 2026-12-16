@@ -253,9 +253,13 @@ for (const slug of readdirSync(gate).filter((n) => existsSync(path.join(gate, n,
   writeFileSync(path.join(out, `${slug}_rest.png`), encodePng(sheet.width, sheet.height, sheet.data))
 
   let motionGrade = 'match'
-  if (meta.touches.length) {
+  // A demo whose app side has no motion frames was not recorded this run (only its rest shot was
+  // carried over from an older run): its motion goes ungraded, not graded off.
+  const appFramesHere = meta.touches.length ? framesIn(path.join(dir, 'app')) : []
+  if (meta.touches.length && !appFramesHere.length) row.note = 'no app motion recording in this run; motion not graded'
+  if (meta.touches.length && appFramesHere.length) {
     const refFiles = framesIn(path.join(dir, 'ref'))
-    const appFiles = framesIn(path.join(dir, 'app'))
+    const appFiles = appFramesHere
     const mk = (meta.motion_scale ?? 0.75) / (meta.scale ?? 1.5)
     const mw = Math.round(W * mk), mh = Math.round(H * mk)
     const mx = Math.round(at.x * mk), my = Math.round(at.y * mk)
