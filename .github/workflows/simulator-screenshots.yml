@@ -769,7 +769,7 @@ jobs:
             [[ -f "$d/app/app.json" ]] && cp "$d/app/app.json" "$DIR/gate_${slug}_app.json"
             [[ -f "$d/ref_screen.png" ]] && cp "$d/ref_screen.png" "$DIR/gate_${slug}_docs_screen.png"
             [[ -f "$d/app/screen_half.png" ]] && cp "$d/app/screen_half.png" "$DIR/gate_${slug}_app_screen.png"
-            [[ -f "$d/app/motion.mp4" ]] && cp "$d/app/motion.mp4" "$DIR/gate_${slug}_app_motion.mp4"
+            [[ -s "$d/app/motion.mp4" ]] && cp "$d/app/motion.mp4" "$DIR/gate_${slug}_app_motion.mp4"
             # The docs demo beside the glass lab, in real time and four times slower, to watch.
             [[ -f "$d/app/app.json" ]] && python3 ci-repo/tools/visual-gate/side_by_side.py "$d" "$DIR/gate_${slug}"
           done
@@ -794,7 +794,12 @@ jobs:
           set -euo pipefail
           tag="screens-${TARGET_SHA:0:7}-run${GITHUB_RUN_NUMBER}"
           shopt -s nullglob
-          files=("$DIR"/*.png "$DIR"/*.mp4 "$DIR"/*.log "$DIR"/*.md "$DIR"/*.json "$DIR"/*.txt)
+          files=()
+          for f in "$DIR"/*.png "$DIR"/*.mp4 "$DIR"/*.log "$DIR"/*.md "$DIR"/*.json "$DIR"/*.txt; do
+            # GitHub refuses an empty file (HTTP 400 Bad Content-Length) and the whole upload with it:
+            # a recording that a time limit cut off can be left empty, so leave such files out.
+            if [[ -s "$f" ]]; then files+=("$f"); else echo "::warning::left out empty $(basename "$f")"; fi
+          done
           # GitHub has refused this now and then (HTTP 403 on a run whose token can write): try
           # three times, and pick up a release that a refused try left half made.
           for try in 1 2 3; do
