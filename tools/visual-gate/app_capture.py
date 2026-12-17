@@ -202,6 +202,9 @@ def capture_one(slug):
     sy = round((meta["hero"]["y"] + meta["hero"]["h"] / 2 - meta["viewport"]["h"] / 2) * GUEST_WIDTH / meta["viewport"]["w"]) if band and "y" in meta["hero"] else 0
     url = f"babylink://app/scene/glass_lab?demo={slug}&w={sw_}&h={sh_}&slow={a.slow:g}&theme={meta.get('scheme', 'light')}&fast=1&vy={vy}&sy={sy}"
     print(f"== {slug}: {url}", flush=True)
+    # The app's frame log is read back from here once the demo has recorded (from the demo's own
+    # opening, its warm-ups included; a live stream started minutes late on a busy runner).
+    frames_from = time.strftime("%Y-%m-%d %H:%M:%S", time.localtime(time.time() - 2))
     open_url(url)
     time.sleep(6)
     screen = os.path.join(app_dir, "screen.png")
@@ -242,9 +245,6 @@ def capture_one(slug):
         video = os.path.join(app_dir, "motion.mp4")
         # The app's long frames while it records (`[frames] long ...`, main.dart), with the host
         # clock, to tell a stall in the recording apart: the app's own work or the GPU's.
-        # (Read back from the log store once it has recorded: a live stream started minutes late on a
-        # busy runner and missed the opening.)
-        frames_from = time.strftime("%Y-%m-%d %H:%M:%S", time.localtime(time.time() - 2))
         log = open(os.path.join(app_dir, "rec.log"), "w")
         rec = subprocess.Popen(["xcrun", "simctl", "io", a.device, "recordVideo", "--codec=h264", "--force", video], stdout=log, stderr=subprocess.STDOUT)
         for _ in range(60):
