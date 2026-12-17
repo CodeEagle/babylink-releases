@@ -240,6 +240,13 @@ def capture_one(slug):
             if old.startswith("f") and old.endswith(".png"):
                 os.remove(os.path.join(app_dir, old))
         video = os.path.join(app_dir, "motion.mp4")
+        # The app's long frames while it records (`[frames] long ...`, main.dart), with the host
+        # clock, to tell a stall in the recording apart: the app's own work or the GPU's.
+        frames_log = open(os.path.join(app_dir, "frames.log"), "w")
+        frames = subprocess.Popen(
+            ["xcrun", "simctl", "spawn", a.device, "log", "stream", "--style", "compact", "--level", "debug",
+             "--predicate", 'eventMessage CONTAINS "[frames]"'],
+            stdout=frames_log, stderr=subprocess.DEVNULL, text=True)
         log = open(os.path.join(app_dir, "rec.log"), "w")
         rec = subprocess.Popen(["xcrun", "simctl", "io", a.device, "recordVideo", "--codec=h264", "--force", video], stdout=log, stderr=subprocess.STDOUT)
         for _ in range(60):
@@ -247,6 +254,7 @@ def capture_one(slug):
                 break
             time.sleep(0.2)
         rec_started = time.monotonic()
+        info["rec_started_wall"] = time.strftime("%H:%M:%S", time.localtime()) + f"{time.time() % 1:.3f}"[1:]
         time.sleep(0.8)
         # Touches that went through before the recorder started are often refused once it runs:
         # tap the page's empty edge again until one goes through while it records.
@@ -289,6 +297,12 @@ def capture_one(slug):
             rec.kill()
         rec.wait()
         log.close()
+        frames.terminate()
+        try:
+            frames.wait(timeout=10)
+        except subprocess.TimeoutExpired:
+            frames.kill()
+        frames_log.close()
         # A slow recording (4x) runs to a minute and more: 60 s was not always enough to cut its frames.
         r = run("ffmpeg", "-hide_banner", "-loglevel", "error", "-y", "-i", video, "-vf", f"fps={a.fps}," + crop_filter(box, (sw, sh), 0.75), os.path.join(app_dir, "f%04d.png"), timeout=300)
         if r.returncode:
