@@ -318,16 +318,23 @@ for slug in slugs:
     if time.time() - started > a.budget * 60:
         print(f"::warning::{slug} and later demos skipped: {a.budget} minutes of recording used", flush=True)
         break
-    try:
-        capture_one(slug)
-    except SystemExit as e:
-        # One demo whose screenshot or link hangs (the simulator can stall for minutes on a slow
-        # runner) must not cost every demo after it: note it, boot the simulator again, go on.
-        print(f"::warning::{slug}: app capture failed ({e}); going on with the next demo", flush=True)
-        run("xcrun", "simctl", "shutdown", a.device, timeout=120)
-        run("xcrun", "simctl", "boot", a.device, timeout=180)
-        run("xcrun", "simctl", "bootstatus", a.device, "-b", timeout=300)
-        time.sleep(5)
+    # One demo whose screenshot or link hangs (the simulator can stall for minutes on a slow
+    # runner) must not cost every demo after it: boot the simulator again and try that demo once
+    # more (runs 115 and 116 each lost a demo or two this way), then go on.
+    for attempt in (1, 2):
+        try:
+            capture_one(slug)
+            break
+        except SystemExit as e:
+            last = attempt == 2 or time.time() - started > a.budget * 60
+            print(f"::warning::{slug}: app capture failed ({e}); "
+                  + ("going on with the next demo" if last else "booting the simulator again and trying it once more"), flush=True)
+            run("xcrun", "simctl", "shutdown", a.device, timeout=120)
+            run("xcrun", "simctl", "boot", a.device, timeout=180)
+            run("xcrun", "simctl", "bootstatus", a.device, "-b", timeout=300)
+            time.sleep(20)
+            if last:
+                break
 
 
 def frame_times(slug, fast):
