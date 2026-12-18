@@ -349,7 +349,7 @@ jobs:
           PY
             fi
           done
-          for f in lib/src/pocket_surface/glass_engine.dart lib/src/pocket_surface/glass_lens.dart lib/src/pocket_surface.dart lib/src/pocket_view.dart lib/src/pocket_view/state_surface_builders.dart; do
+          for f in lib/src/pocket_surface/glass_engine.dart lib/src/pocket_surface/glass_lens.dart lib/src/pocket_surface.dart lib/src/pocket_view.dart lib/src/pocket_view/state_surface_builders.dart lib/src/pocket_host_fonts.dart; do
             [[ -f "$src/$f" ]] || continue
             mkdir -p "$(dirname "$dst/$f")"
             cp "$src/$f" "$dst/$f"
