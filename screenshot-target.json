@@ -1,7 +1,7 @@
 {
   "repository": "CodeEagle/BabyLink",
   "branch": "claude/glass-engine-v2",
-  "source_sha": "7d625004d05654d29ee114e1b2a5d570d6c3eb82",
+  "source_sha": "78edffbe65bf2626fcead820b54fbf187227f9f3",
   "pocket_ref": "v0.1.46",
   "scenes": "layoutDark_today_liquid_glass layoutDark_feeding_liquid_glass layoutDark_allergy_liquid_glass layoutDark_health_liquid_glass layoutDark_growth_liquid_glass layoutDark_settings_liquid_glass dark_quick_add dark_sync_hub dark_book_cast",
   "note": "restyle: glass buttons and fields, docs text sizes, dark overlays, glass role tabs",
