@@ -1,8 +1,8 @@
 {
   "repository": "CodeEagle/BabyLink",
-  "source_sha": "1af7f6d23f34d49bb02e5995a287801de54b276d",
+  "source_sha": "3909c6f56c65aabd06d400d509a3ae3c223b1038",
   "pocket_ref": "v0.1.46",
   "pocket_guest_ref": "claude/glass-engine-v2",
-  "note": "BabyLink 1af7f6d: Liquid Glass rebuilt from the two reference repos, dark redesign, glass tabs for segment bars",
-  "updated_at": "2026-12-15T22:10:00+09:00"
+  "note": "BabyLink 3909c6f: restyled with the liquid glass, docs text sizes, dark overlays, glass role tabs",
+  "updated_at": "2026-12-18T22:20:00+09:00"
 }
