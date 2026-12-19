@@ -3,6 +3,12 @@
   "source_sha": "3909c6f56c65aabd06d400d509a3ae3c223b1038",
   "pocket_ref": "v0.1.46",
   "pocket_guest_ref": "claude/glass-engine-v2",
-  "note": "TestFlight build 24 (3909c6f) crashed on launch on a phone; open it on the simulator built the TestFlight way",
-  "updated_at": "2026-12-19T03:05:00Z"
+  "note": "build 24 (3909c6f): does it open with an iPhone-sized 1 MB main-thread stack?",
+  "updated_at": "2026-12-19T04:55:00Z",
+  "stack_kb": [
+    1008,
+    1536,
+    2048,
+    8192
+  ]
 }
