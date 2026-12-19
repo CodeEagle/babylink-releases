@@ -27,7 +27,7 @@ dst="$(find "$open_sdk" -path '*pocket_flutter/ios/pocket_flutter/Frameworks/Poc
 rm -rf "$dst"
 cp -R "$built" "$dst"
 for lib in "$dst"/*/libpocket_flutter.a; do
-  if nm "$lib" 2>/dev/null | grep -q rust_psm_on_stack; then has=", host stack switch present"; else has=""; fi
+  if xcrun nm -a "$lib" 2>/dev/null | grep -qi psm_on_stack; then has=", host stack switch present"; else has=""; fi
   echo "$(basename "$(dirname "$lib")"): $(wc -c < "$lib") bytes$has"
 done
 echo "PocketFlutter.xcframework from Pocket $(git -C "$src" rev-parse --short HEAD) is in place of the open SDK's"
