@@ -3,39 +3,18 @@
   "source_sha": "3909c6f56c65aabd06d400d509a3ae3c223b1038",
   "pocket_ref": "v0.1.46",
   "pocket_guest_ref": "claude/glass-engine-v2",
-  "note": "build 24 crashes at 1008 KB and build 23 does not: which part of the JS change uses the stack?",
-  "updated_at": "2026-12-19T06:05:00Z",
+  "note": "build 24: smallest main-thread stack it opens with, and the stack each native load function reserves",
+  "updated_at": "2026-12-19T06:40:00Z",
   "stack_kb": [
-    1008
+    1008,
+    1040,
+    1072,
+    1104,
+    1136,
+    1168,
+    1200,
+    1232
   ],
-  "compare_sha": "1af7f6d23f34d49bb02e5995a287801de54b276d",
-  "variants": [
-    {
-      "name": "engine23",
-      "paths": [
-        "js/vendor/pocket-liquid-glass"
-      ]
-    },
-    {
-      "name": "icons23",
-      "paths": [
-        "js/images.json",
-        "js/components/lineIconTable.ts",
-        "js/assets/line"
-      ]
-    },
-    {
-      "name": "app23",
-      "paths": [
-        "js/components",
-        "js/screens"
-      ]
-    },
-    {
-      "name": "all23",
-      "paths": [
-        "js"
-      ]
-    }
-  ]
+  "compare_sha": "",
+  "variants": []
 }

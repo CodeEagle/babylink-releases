@@ -18,6 +18,11 @@ imgs = body.get("usedImages", [])
 ft = body.get("faultingThread", 0)
 th = (body.get("threads") or [{}])[ft]
 print(f"faulting thread {ft} {th.get('name','')} {th.get('queue','')}")
+ts = th.get("threadState", {})
+regs = {k: (hex(v["value"]) if isinstance(v, dict) and "value" in v else v) for k, v in ts.items() if k in ("sp", "fp", "lr", "pc")}
+print("registers:", regs)
+if body.get("vmRegionInfo"):
+    print("vmRegionInfo:", body["vmRegionInfo"][:1500])
 for k, fr in enumerate(th.get("frames", [])[:50]):
     img = imgs[fr.get("imageIndex", 0)] if imgs else {}
     print(f"{k:2d} {img.get('name','?'):30s} {fr.get('symbol','')} +{fr.get('symbolLocation','')} off={fr.get('imageOffset')}")

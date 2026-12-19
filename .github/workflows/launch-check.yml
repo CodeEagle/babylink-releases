@@ -491,6 +491,24 @@ jobs:
           echo "BUILD_MODE=$mode" >> "$GITHUB_ENV"
           echo "Built $app ($mode)"
 
+      - name: Show the stack each native function on the load path reserves
+        continue-on-error: true
+        run: |
+          set -uo pipefail
+          lib="$(find "$APP_PATH" -name 'Runner.debug.dylib' | head -n 1)"; [[ -n "$lib" ]] || lib="$APP_PATH/Runner"
+          echo "binary: $lib"
+          nm -m "$lib" 2>/dev/null | grep -E "pocket_load_bytecode|evaluate_bytecode|JS_CallInternal|JS_EvalFunctionInternal|JS_CallFree|_RNv.*package_load" | head -20
+          for sym in _pocket_load_bytecode _JS_CallInternal _JS_EvalFunctionInternal _JS_CallFree; do
+            echo "== $sym"
+            otool -tV -p "$sym" "$lib" 2>/dev/null | sed -n '2,24p' | grep -E "sub\s+sp|stp|chkstk|mov\s+x16|movk\s+x16" | head -8
+          done
+          for pat in pocket_load_bytecode_inner evaluate_bytecode; do
+            for sym in $(nm "$lib" 2>/dev/null | awk '{print $3}' | grep "$pat" | head -4); do
+              echo "== $sym"
+              otool -tV -p "$sym" "$lib" 2>/dev/null | sed -n '2,24p' | grep -E "sub\s+sp|chkstk|mov\s+x16|movk\s+x16" | head -8
+            done
+          done
+
       - name: Open the app on the newest iOS simulator and look for a crash
         env:
           TARGET_FILE: ci-repo/launch-check-target.json
