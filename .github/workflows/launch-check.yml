@@ -243,6 +243,13 @@ jobs:
           fi
           ls -l ../assets/app.qjbc ../assets/app.pak
 
+      - name: Measure the guest bundle's top-level scope
+        continue-on-error: true
+        run: |
+          f=babylink-source/js/.pocket-build/app.js
+          ls -l "$f" || exit 0
+          python3 ci-repo/tools/crash/bundle_scope.py "$f"
+
       - name: Bundle the guest's external images as Flutter assets
         working-directory: babylink-source
         run: |
