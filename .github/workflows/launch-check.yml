@@ -58,6 +58,8 @@ jobs:
           target_repo="$(read_json repository CodeEagle/BabyLink)"
           pocket_ref="$(read_json pocket_ref v0.1.46)"
           guest_ref="$(read_json pocket_guest_ref main)"
+          compare_sha="$(read_json compare_sha '')"
+          [[ -z "$compare_sha" || "$compare_sha" =~ ^[0-9a-f]{40}$ ]] || { echo "::error::Bad compare_sha"; exit 1; }
           if [[ "$EVENT_NAME" == "workflow_dispatch" ]]; then
             target_sha="$INPUT_SHA"
           else
@@ -78,6 +80,7 @@ jobs:
             echo "target_sha=$target_sha"
             echo "pocket_ref=$pocket_ref"
             echo "guest_ref=$guest_ref"
+            echo "compare_sha=$compare_sha"
           } >> "$GITHUB_OUTPUT"
 
       - name: Checkout private BabyLink via SSH Deploy Key
@@ -87,6 +90,17 @@ jobs:
           repository: ${{ steps.resolve.outputs.target_repo }}
           ref: ${{ steps.resolve.outputs.target_sha }}
           path: babylink-source
+          ssh-key: ${{ secrets.BABYLINK_SOURCE_KEY }}
+          persist-credentials: false
+          show-progress: false
+
+      - name: Checkout private BabyLink at the compare commit
+        if: env.HAS_SSH_KEY == 'true' && steps.resolve.outputs.compare_sha != ''
+        uses: actions/checkout@v4
+        with:
+          repository: ${{ steps.resolve.outputs.target_repo }}
+          ref: ${{ steps.resolve.outputs.compare_sha }}
+          path: babylink-compare
           ssh-key: ${{ secrets.BABYLINK_SOURCE_KEY }}
           persist-credentials: false
           show-progress: false
@@ -242,6 +256,46 @@ jobs:
             exit 1
           fi
           ls -l ../assets/app.qjbc ../assets/app.pak
+
+      - name: Build guest variants (paths taken from the compare commit)
+        if: steps.resolve.outputs.compare_sha != ''
+        continue-on-error: true
+        working-directory: babylink-source/js
+        env:
+          POCKET_SDK_PATH: ${{ github.workspace }}/pocket-source/sdk
+          BABYLINK_STRIP_DEVTOOLS: "1"
+        run: |
+          set -uo pipefail
+          root="$RUNNER_TEMP/variants"
+          mkdir -p "$root/base"
+          cp ../assets/app.qjbc ../assets/app.pak ../assets/app.bytecode.json "$root/base/"
+          python3 "$GITHUB_WORKSPACE/ci-repo/tools/crash/bundle_scope.py" .pocket-build/app.js | head -1 || true
+          python3 - "$GITHUB_WORKSPACE/ci-repo/launch-check-target.json" > "$root/list.tsv" <<'PY'
+          import json, sys
+          for v in json.load(open(sys.argv[1])).get("variants", []):
+              print(v["name"] + "\t" + " ".join(v["paths"]))
+          PY
+          while IFS=$'\t' read -r name paths; do
+            [[ -n "$name" ]] || continue
+            echo "::group::variant $name ($paths from the compare commit)"
+            for p in $paths; do
+              rm -rf "../$p"
+              if [[ -e "$GITHUB_WORKSPACE/babylink-compare/$p" ]]; then cp -R "$GITHUB_WORKSPACE/babylink-compare/$p" "../$p"; fi
+            done
+            if bun run build > "$root/build-$name.log" 2>&1; then
+              mkdir -p "$root/$name"
+              cp ../assets/app.qjbc ../assets/app.pak ../assets/app.bytecode.json "$root/$name/"
+              python3 "$GITHUB_WORKSPACE/ci-repo/tools/crash/bundle_scope.py" .pocket-build/app.js | head -1 || true
+              echo "variant $name built"
+            else
+              echo "::warning::variant $name did not build"; tail -n 25 "$root/build-$name.log"
+            fi
+            git -C .. checkout -q HEAD -- $paths 2>/dev/null || true
+            git -C .. clean -fdq -- $paths 2>/dev/null || true
+            echo "::endgroup::"
+          done < "$root/list.tsv"
+          # Put the target's own guest back for the app build.
+          cp "$root/base/"* ../assets/
 
       - name: Measure the guest bundle's top-level scope
         continue-on-error: true
@@ -455,18 +509,26 @@ jobs:
           reports="$HOME/Library/Logs/DiagnosticReports"
           mkdir -p "$reports"
           summary=""
+          variants="base"
+          [[ -d "$RUNNER_TEMP/variants" ]] && variants="base $(cd "$RUNNER_TEMP/variants" && ls -d */ | tr -d / | grep -v '^base$' | tr '\n' ' ')"
+          for variant in $variants; do
           for kb in $sizes; do
-            echo "::group::main-thread stack ${kb} KB"
-            app="$RUNNER_TEMP/stack-$kb/Runner.app"
-            rm -rf "$RUNNER_TEMP/stack-$kb"; mkdir -p "$RUNNER_TEMP/stack-$kb"
+            echo "::group::$variant, main-thread stack ${kb} KB"
+            work="$RUNNER_TEMP/run-$variant-$kb"
+            app="$work/Runner.app"
+            rm -rf "$work"; mkdir -p "$work"
             cp -R "$APP_PATH" "$app"
+            if [[ "$variant" != base ]]; then
+              fa="$(find "$app" -path '*flutter_assets/assets' -type d | head -n 1)"
+              cp "$RUNNER_TEMP/variants/$variant/"* "$fa/"
+            fi
             python3 "$GITHUB_WORKSPACE/ci-repo/tools/crash/set_main_stack.py" "$app/Runner" "$kb"
             codesign --force --sign - --preserve-metadata=entitlements "$app" >/dev/null 2>&1 || codesign --force --sign - "$app"
             xcrun simctl terminate "$device" "$bundle_id" >/dev/null 2>&1 || true
             xcrun simctl uninstall "$device" "$bundle_id" >/dev/null 2>&1 || true
             xcrun simctl install "$device" "$app"
-            mark="$RUNNER_TEMP/stack-$kb/.start"; touch "$mark"
-            xcrun simctl spawn "$device" log stream --level debug --style compact --predicate 'process == "Runner"' > "$out/stream_${kb}kb.log" 2>&1 &
+            mark="$work/.start"; touch "$mark"
+            xcrun simctl spawn "$device" log stream --level debug --style compact --predicate 'process == "Runner"' > "$out/stream_${variant}_${kb}kb.log" 2>&1 &
             streamer=$!
             sleep 2
             pid="$(xcrun simctl launch "$device" "$bundle_id" 2>&1 | awk -F': ' '{print $2}' | tr -d ' ')"
@@ -476,20 +538,21 @@ jobs:
               sleep 1
               if [[ -n "$pid" ]] && ! kill -0 "$pid" 2>/dev/null; then state="stopped after ${t} s"; break; fi
             done
-            xcrun simctl io "$device" screenshot "$out/screen_${kb}kb.png" >/dev/null 2>&1 || true
+            xcrun simctl io "$device" screenshot "$out/screen_${variant}_${kb}kb.png" >/dev/null 2>&1 || true
             kill "$streamer" 2>/dev/null || true
             sleep 3
             crash=""
             while IFS= read -r f; do
               crash="$(basename "$f")"
-              cp "$f" "$out/${kb}kb_$crash"
+              cp "$f" "$out/${variant}_${kb}kb_$crash"
               echo "== crash report $crash"
               python3 "$GITHUB_WORKSPACE/ci-repo/tools/crash/print_ips.py" "$f" || head -n 150 "$f"
             done < <(find "$reports" -newer "$mark" \( -name "Runner*.ips" -o -name "Runner*.crash" \) 2>/dev/null)
-            flutter_lines="$(grep -c '(Flutter)' "$out/stream_${kb}kb.log" || true)"
-            line="stack ${kb} KB: ${state}${crash:+, crash report $crash}, ${flutter_lines} Flutter log lines"
+            flutter_lines="$(grep -c '(Flutter)' "$out/stream_${variant}_${kb}kb.log" || true)"
+            line="$variant at ${kb} KB: ${state}${crash:+, crash report $crash}, ${flutter_lines} Flutter log lines"
             echo "$line"; summary+="$line"$'\n'
             echo "::endgroup::"
+          done
           done
           echo "== summary (build $BUILD_MODE)"; printf '%s' "$summary"
           { echo "## Launch check"; echo; echo '```'; printf '%s' "$summary"; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
