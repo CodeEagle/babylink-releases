@@ -20,7 +20,7 @@ on:
   workflow_dispatch:
 
 permissions:
-  contents: read
+  contents: write
 
 concurrency:
   group: babylink-launch-check
@@ -407,7 +407,7 @@ jobs:
             mode=Release
           else
             echo "::warning::Release build for the simulator failed; building Debug"
-            grep -E "error:|Error:" "$RUNNER_TEMP/build-Release.log" | cut -c1-300 | tail -n 15 || true
+            grep -iE "error|refus|not supported" "$RUNNER_TEMP/build-Release.log" | grep -v "^\s*$" | cut -c1-300 | tail -n 25 || true
             flutter build ios --simulator --debug --no-codesign --config-only --no-pub
             (cd ios && xcodegen generate --spec project.yml && pod install --no-repo-update)
             build Debug || { grep -E "error:" "$RUNNER_TEMP/build-Debug.log" | cut -c1-300 | tail -n 30; exit 1; }
@@ -446,23 +446,27 @@ jobs:
           mkdir -p "$reports"
           touch "$out/.start"
           started="$(date -u '+%Y-%m-%d %H:%M:%S')"
+          # Stream the app's log while it starts: log show afterwards could not format its lines.
+          xcrun simctl spawn "$device" log stream --level debug --style compact --predicate 'process == "Runner"' > "$out/stream.log" 2>&1 &
+          streamer=$!
+          sleep 2
           xcrun simctl launch --console-pty "$device" "$bundle_id" > "$out/console.log" 2>&1 &
           launcher=$!
           alive=""
-          for t in 5 10 20 30 45; do
-            sleep 5
-            if xcrun simctl spawn "$device" launchctl list 2>/dev/null | grep -q "UIKitApplication:$bundle_id"; then alive="yes at ${t}s"; else alive="no at ${t}s"; fi
+          for t in 5 10 15 20 30 40 50 60 75 90; do
+            while (( $(date +%s) - $(stat -f %m "$out/.start") < t )); do sleep 1; done
+            if pgrep -f "Runner.app/Runner" >/dev/null; then alive="yes at ${t}s"; else alive="no at ${t}s"; fi
             echo "running: $alive"
+            case $t in 5|15|30|60|90) xcrun simctl io "$device" screenshot "$out/launch_${t}s.png" >/dev/null 2>&1 || true ;; esac
+            [[ "$alive" == no* ]] && break
           done
-          xcrun simctl io "$device" screenshot "$out/launch.png" || true
-          kill "$launcher" 2>/dev/null || true
           sleep 3
-          xcrun simctl spawn "$device" log show --style compact --start "$started" \
-            --predicate 'process == "Runner" OR (eventMessage CONTAINS "Runner" AND (eventMessage CONTAINS "crash" OR eventMessage CONTAINS "terminat"))' \
-            > "$out/system.log" 2>/dev/null || true
+          kill "$launcher" "$streamer" 2>/dev/null || true
+          sleep 2
           echo "== build $BUILD_MODE; app running at the end: $alive"
           echo "== console (last 120 lines)"; tail -n 120 "$out/console.log" | cut -c1-400
-          echo "== system log, errors and faults"; grep -E " E | F |error|fault|crash|abort|panic|exception" -i "$out/system.log" | tail -n 80 | cut -c1-400
+          echo "== app log: flutter, pocket and errors (last 150)"; grep -iE "flutter|pocket|dart| E | F |error|fault|crash|abort|panic|exception|terminat|exit" "$out/stream.log" | grep -v "compose failure" | tail -n 150 | cut -c1-500
+          echo "== app log, last 60 lines"; tail -n 60 "$out/stream.log" | cut -c1-400
           found=0
           while IFS= read -r f; do
             found=1
@@ -471,15 +475,23 @@ jobs:
             python3 "$GITHUB_WORKSPACE/ci-repo/tools/crash/print_ips.py" "$f" || head -n 150 "$f"
           done < <(find "$reports" "$HOME/Library/Logs/CoreSimulator" -newer "$out/.start" \( -name "Runner*.ips" -o -name "Runner*.crash" -o -name "BabyLink*.ips" \) 2>/dev/null)
           [[ $found == 1 ]] || echo "== no crash report written"
-          case "$alive" in yes*) echo "The app was still running after 45 s" ;; *) echo "::error::The app was not running 45 s after launch" ;; esac
+          echo "LAUNCH_ALIVE=$alive" >> "$GITHUB_ENV"
+          case "$alive" in yes*) echo "The app was still running 90 s after launch" ;; *) echo "::error::The app stopped: running $alive" ;; esac
 
-      - name: Keep the launch logs
+      - name: Publish the launch screenshots and logs as a release
         if: always()
-        uses: actions/upload-artifact@v4
-        with:
-          name: launch-check
-          path: ${{ runner.temp }}/launch
-          if-no-files-found: ignore
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SHA: ${{ steps.resolve.outputs.target_sha }}
+        working-directory: ci-repo
+        run: |
+          set -uo pipefail
+          dir="$RUNNER_TEMP/launch"
+          [[ -d "$dir" ]] || exit 0
+          tag="launch-${SHA:0:7}-run${GITHUB_RUN_NUMBER}"
+          gh release create "$tag" --title "Launch check ${SHA:0:7} (run $GITHUB_RUN_NUMBER)" \
+            --notes "BabyLink ${SHA:0:7} built the TestFlight way (${BUILD_MODE:-?}) and opened on the simulator: running ${LAUNCH_ALIVE:-?}." \
+            --target "$GITHUB_SHA" "$dir"/* || echo "::warning::could not publish the release"
 
       - name: Remove private checkouts
         if: always()
