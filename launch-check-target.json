@@ -1,14 +1,17 @@
 {
   "repository": "CodeEagle/BabyLink",
-  "source_sha": "3909c6f56c65aabd06d400d509a3ae3c223b1038",
+  "source_sha": "2ebc6815b95c972c490d35e4fb714dd7e56aef20",
   "pocket_ref": "v0.1.46",
   "pocket_guest_ref": "claude/glass-engine-v2",
-  "note": "build 24 at 1008 KB under the debugger: which frames take the stack",
-  "updated_at": "2026-12-19T07:45:00Z",
+  "note": "BabyLink 2ebc681: opening page mounts after the shell; check headroom below 1008 KB",
+  "updated_at": "2026-12-19T08:20:00Z",
   "stack_kb": [
+    512,
+    640,
+    768,
     1008
   ],
   "compare_sha": "",
   "variants": [],
-  "lldb_kb": 1008
+  "lldb_kb": ""
 }
