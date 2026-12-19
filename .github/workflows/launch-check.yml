@@ -597,7 +597,7 @@ jobs:
             xcrun simctl install "$device" "$app"
             pid="$(xcrun simctl launch --wait-for-debugger "$device" "$bundle_id" 2>&1 | awk -F': ' '{print $2}' | tr -d ' ')"
             echo "waiting pid $pid"
-            timeout 300 lldb --batch -p "$pid" \
+            perl -e 'alarm 300; exec @ARGV' lldb --batch -p "$pid" \
               -o "process handle SIGSEGV SIGBUS -s true -n true -p false" \
               -o "continue" \
               -o "command script import $GITHUB_WORKSPACE/ci-repo/tools/crash/lldb_frames.py" \
