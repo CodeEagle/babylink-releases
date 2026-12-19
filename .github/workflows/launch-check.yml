@@ -584,6 +584,26 @@ jobs:
             echo "::endgroup::"
           done
           done
+          # Under the debugger, at the first size in lldb_kb: each frame's stack use at the crash.
+          dbg_kb="$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1])).get("lldb_kb", ""))' "$TARGET_FILE")"
+          if [[ -n "$dbg_kb" ]]; then
+            echo "::group::debugger at ${dbg_kb} KB"
+            work="$RUNNER_TEMP/dbg"; rm -rf "$work"; mkdir -p "$work"; app="$work/Runner.app"
+            cp -R "$APP_PATH" "$app"
+            python3 "$GITHUB_WORKSPACE/ci-repo/tools/crash/set_main_stack.py" "$app/Runner" "$dbg_kb"
+            codesign --force --sign - --preserve-metadata=entitlements "$app" >/dev/null 2>&1 || codesign --force --sign - "$app"
+            xcrun simctl terminate "$device" "$bundle_id" >/dev/null 2>&1 || true
+            xcrun simctl uninstall "$device" "$bundle_id" >/dev/null 2>&1 || true
+            xcrun simctl install "$device" "$app"
+            pid="$(xcrun simctl launch --wait-for-debugger "$device" "$bundle_id" 2>&1 | awk -F': ' '{print $2}' | tr -d ' ')"
+            echo "waiting pid $pid"
+            timeout 300 lldb --batch -p "$pid" \
+              -o "process handle SIGSEGV SIGBUS -s true -n true -p false" \
+              -o "continue" \
+              -o "command script import $GITHUB_WORKSPACE/ci-repo/tools/crash/lldb_frames.py" \
+              -o "process kill" 2>&1 | grep -v "^\s*$" | cut -c1-260 | tail -n 160 || true
+            echo "::endgroup::"
+          fi
           echo "== summary (build $BUILD_MODE)"; printf '%s' "$summary"
           { echo "## Launch check"; echo; echo '```'; printf '%s' "$summary"; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
           printf '%s' "$summary" > "$out/summary.txt"
