@@ -314,6 +314,16 @@ jobs:
           echo "DEVELOPER_DIR=/Applications/Xcode_${pick}.app/Contents/Developer" >> "$GITHUB_ENV"
           xcodebuild -version
 
+      # A fix in Pocket's native code (sdk/native) reaches the app only when
+      # its iOS library is built from source; the target's native_from_source
+      # turns that on.
+      - name: Build Pocket's native iOS library from the Pocket revision
+        run: |
+          set -euo pipefail
+          on="$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1])).get("native_from_source", False))' ci-repo/testflight-target.json)"
+          if [[ "$on" != "True" ]]; then echo "Using the open SDK's prebuilt native library"; exit 0; fi
+          bash ci-repo/tools/native/overlay_native_ios.sh pocket-source pocket-open-sdk
+
       - name: Read Flutter version
         id: flutter-version
         working-directory: babylink-source
