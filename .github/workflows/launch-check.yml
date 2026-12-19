@@ -257,6 +257,18 @@ jobs:
           fi
           ls -l ../assets/app.qjbc ../assets/app.pak
 
+      - name: List the guest's largest QuickJS call frames
+        continue-on-error: true
+        run: |
+          set -uo pipefail
+          src="$(find "$HOME/.cargo/registry/src" -path '*rquickjs-sys*' -name quickjs.c 2>/dev/null | head -n 1)"
+          [[ -n "$src" ]] || { echo "::warning::no QuickJS source in the cargo registry"; exit 0; }
+          dir="$(dirname "$src")"; echo "QuickJS from $dir"
+          extra=()
+          for f in libregexp.c libunicode.c cutils.c libbf.c dtoa.c xsum.c; do [[ -f "$dir/$f" ]] && extra+=("$dir/$f"); done
+          cc -O0 -w -D_GNU_SOURCE -DCONFIG_VERSION='"ci"' -I"$dir" -o "$RUNNER_TEMP/qjs_frames" ci-repo/tools/crash/qjs_frames.c "${extra[@]}" -lm || { echo "::warning::could not build the frame lister"; exit 0; }
+          "$RUNNER_TEMP/qjs_frames" babylink-source/js/.pocket-build/app.js 30
+
       - name: Build guest variants (paths taken from the compare commit)
         if: steps.resolve.outputs.compare_sha != ''
         continue-on-error: true

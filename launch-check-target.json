@@ -4,7 +4,7 @@
   "pocket_ref": "v0.1.46",
   "pocket_guest_ref": "claude/glass-engine-v2",
   "note": "build 24 crashes at 1008 KB and build 23 does not: which part of the JS change uses the stack?",
-  "updated_at": "2026-12-19T05:45:00Z",
+  "updated_at": "2026-12-19T06:05:00Z",
   "stack_kb": [
     1008
   ],
