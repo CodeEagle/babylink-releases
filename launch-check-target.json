@@ -4,7 +4,7 @@
   "pocket_ref": "v0.1.46",
   "pocket_guest_ref": "claude/glass-engine-v2",
   "note": "build 24 at 1008 KB under the debugger: which frames take the stack",
-  "updated_at": "2026-12-19T07:01:00Z",
+  "updated_at": "2026-12-19T07:45:00Z",
   "stack_kb": [
     1008
   ],

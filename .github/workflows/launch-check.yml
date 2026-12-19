@@ -600,8 +600,8 @@ jobs:
             perl -e 'alarm 300; exec @ARGV' lldb --batch -p "$pid" \
               -o "process handle SIGSEGV SIGBUS -s true -n true -p false" \
               -o "continue" \
-              -o "command script import $GITHUB_WORKSPACE/ci-repo/tools/crash/lldb_frames.py" \
-              -o "process kill" 2>&1 | grep -v "^\s*$" | cut -c1-260 | tail -n 160 || true
+              -k "command script import $GITHUB_WORKSPACE/ci-repo/tools/crash/lldb_frames.py" \
+              -k "process kill" 2>&1 | grep -v "^\s*$" | cut -c1-260 | tail -n 160 || true
             echo "::endgroup::"
           fi
           echo "== summary (build $BUILD_MODE)"; printf '%s' "$summary"
