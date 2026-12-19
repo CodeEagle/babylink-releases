@@ -1,0 +1,486 @@
+name: BabyLink launch check
+
+# Builds BabyLink the way the TestFlight workflow does (same Xcode 27 image, the
+# production guest bytecode with no demo data or dev tools, the same shader and
+# Dart overlays, fonts and icon), then installs it on the newest iOS simulator,
+# opens it and checks that it is still running. Any crash report the simulator
+# writes is printed and kept as an artifact. Nothing is signed or uploaded.
+#
+# The app is built twice: first Release (the TestFlight configuration; Flutter may
+# refuse a Release build for the simulator), then Debug if Release is refused.
+#
+# Starts when launch-check-target.json changes on main, or from the Actions tab.
+
+on:
+  push:
+    branches:
+      - main
+    paths:
+      - "launch-check-target.json"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: babylink-launch-check
+  cancel-in-progress: false
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  launch:
+    name: Build like TestFlight and open on the simulator
+    runs-on: xcode-27
+    timeout-minutes: 90
+    env:
+      HAS_SSH_KEY: ${{ secrets.BABYLINK_SOURCE_KEY != '' }}
+      HAS_TOKEN: ${{ secrets.BABYLINK_SOURCE_TOKEN != '' }}
+      HAS_POCKET_KEY: ${{ secrets.POCKET_SOURCE_SSH_KEY != '' }}
+    steps:
+      - name: Checkout CI runner repository
+        uses: actions/checkout@v4
+        with:
+          path: ci-repo
+          persist-credentials: false
+
+      - name: Resolve target and check secrets
+        id: resolve
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          INPUT_SHA: ${{ inputs.source_sha }}
+        run: |
+          set -euo pipefail
+          target_file="ci-repo/launch-check-target.json"
+          read_json() { python3 -c 'import json,os,sys; d=json.load(open(sys.argv[1])) if os.path.exists(sys.argv[1]) else {}; print(d.get(sys.argv[2], sys.argv[3]))' "$target_file" "$1" "$2"; }
+          target_repo="$(read_json repository CodeEagle/BabyLink)"
+          pocket_ref="$(read_json pocket_ref v0.1.46)"
+          guest_ref="$(read_json pocket_guest_ref main)"
+          if [[ "$EVENT_NAME" == "workflow_dispatch" ]]; then
+            target_sha="$INPUT_SHA"
+          else
+            target_sha="$(read_json source_sha '')"
+          fi
+          [[ "$target_sha" =~ ^[0-9a-f]{40}$ ]] || { echo "::error::Expected a lowercase 40-character source_sha, got: $target_sha"; exit 1; }
+          [[ "$pocket_ref" =~ ^[A-Za-z0-9._/-]+$ ]] || { echo "::error::Bad pocket_ref"; exit 1; }
+          [[ "$guest_ref" =~ ^[A-Za-z0-9._/-]+$ ]] || { echo "::error::Bad pocket_guest_ref"; exit 1; }
+          missing=()
+          [[ "$HAS_SSH_KEY" == "true" || "$HAS_TOKEN" == "true" ]] || missing+=("BABYLINK_SOURCE_KEY or BABYLINK_SOURCE_TOKEN")
+          [[ "$HAS_POCKET_KEY" == "true" ]] || missing+=("POCKET_SOURCE_SSH_KEY")
+          if (( ${#missing[@]} )); then
+            for m in "${missing[@]}"; do echo "::error::Missing repository secret $m"; done
+            exit 1
+          fi
+          {
+            echo "target_repo=$target_repo"
+            echo "target_sha=$target_sha"
+            echo "pocket_ref=$pocket_ref"
+            echo "guest_ref=$guest_ref"
+          } >> "$GITHUB_OUTPUT"
+
+      - name: Checkout private BabyLink via SSH Deploy Key
+        if: env.HAS_SSH_KEY == 'true'
+        uses: actions/checkout@v4
+        with:
+          repository: ${{ steps.resolve.outputs.target_repo }}
+          ref: ${{ steps.resolve.outputs.target_sha }}
+          path: babylink-source
+          ssh-key: ${{ secrets.BABYLINK_SOURCE_KEY }}
+          persist-credentials: false
+          show-progress: false
+
+      - name: Checkout private BabyLink via Read-Only Token
+        if: env.HAS_SSH_KEY != 'true' && env.HAS_TOKEN == 'true'
+        uses: actions/checkout@v4
+        with:
+          repository: ${{ steps.resolve.outputs.target_repo }}
+          ref: ${{ steps.resolve.outputs.target_sha }}
+          path: babylink-source
+          token: ${{ secrets.BABYLINK_SOURCE_TOKEN }}
+          persist-credentials: false
+          show-progress: false
+
+      - name: Verify checked-out commit SHA
+        working-directory: babylink-source
+        env:
+          SOURCE_SHA: ${{ steps.resolve.outputs.target_sha }}
+        run: |
+          set -euo pipefail
+          [[ "$(git rev-parse --verify HEAD)" == "$SOURCE_SHA" ]] || { echo "::error::HEAD does not match source_sha"; exit 1; }
+          git log -1 --oneline
+          team="$(/usr/libexec/PlistBuddy -c 'Print :teamID' ios/ExportOptions.plist)"
+          [[ "$team" =~ ^[A-Z0-9]{10}$ ]] || { echo "::error::No teamID in ios/ExportOptions.plist"; exit 1; }
+          echo "APPLE_TEAM_ID=$team" >> "$GITHUB_ENV"
+
+      - name: Checkout public Pocket Flutter Open SDK
+        uses: actions/checkout@v4
+        with:
+          repository: PocketFlutter/pocket-open-sdk
+          ref: ${{ steps.resolve.outputs.pocket_ref }}
+          path: pocket-open-sdk
+          persist-credentials: false
+          show-progress: false
+
+      # pubspec's overrides point at ../../FPKit/pocket/sdk, the layout on the
+      # developer's Mac. Recreate that path with a symlink to the open SDK.
+
+      - name: Link Pocket SDK where BabyLink expects it
+        run: |
+          set -euo pipefail
+          fpkit="$(cd "$GITHUB_WORKSPACE/.." && pwd)/FPKit"
+          mkdir -p "$fpkit"
+          ln -sfn "$GITHUB_WORKSPACE/pocket-open-sdk" "$fpkit/pocket"
+          test -f "$fpkit/pocket/sdk/pubspec.yaml"
+          echo "Pocket Flutter Open SDK at $(git -C pocket-open-sdk rev-parse HEAD)"
+
+      - name: Checkout private Pocket for the guest toolchain and shader
+        uses: actions/checkout@v4
+        with:
+          repository: PocketFlutter/Pocket
+          ref: ${{ steps.resolve.outputs.guest_ref }}
+          path: pocket-source
+          ssh-key: ${{ secrets.POCKET_SOURCE_SSH_KEY }}
+          persist-credentials: false
+          show-progress: false
+
+      - name: Use liquid glass shader from the Pocket revision
+        run: |
+          set -euo pipefail
+          src=pocket-source/sdk/packages/pocket_flutter/shaders/liquid_glass.frag
+          dst="$(find pocket-open-sdk -path '*pocket_flutter/shaders/liquid_glass.frag' -not -path '*/.git/*' | head -n 1)"
+          [[ -f "$src" && -n "$dst" && -f "$dst" ]] || { echo "::error::liquid_glass.frag not found (src=$src dst=$dst)"; exit 1; }
+          if ! diff <(grep '^uniform' "$src") <(grep '^uniform' "$dst") >/dev/null; then
+            echo "::error::The shader's uniform layout differs from the open SDK's Dart side"
+            exit 1
+          fi
+          cp "$src" "$dst"
+          echo "Overlaid $dst from Pocket $(git -C pocket-source rev-parse --short HEAD)"
+
+      # The engine glass (glass_engine.frag, a port of bilalgursen/liquid-glass)
+      # is new in the guest toolchain's Pocket revision: bring its shader, its
+      # Dart side and the files that hook it in over the open SDK.
+
+      - name: Use the engine glass from the guest toolchain revision
+        run: |
+          set -euo pipefail
+          src=pocket-source/sdk/packages/pocket_flutter
+          frag="$(find pocket-open-sdk -path '*pocket_flutter/shaders/liquid_glass.frag' -not -path '*/.git/*' | head -n 1)"
+          if [[ ! -f "$src/shaders/glass_engine.frag" || -z "$frag" ]]; then
+            echo "No engine glass in this Pocket revision"; exit 0
+          fi
+          dst="$(dirname "$(dirname "$frag")")"
+          # The engine glass and, where this revision has it, the controls' lens (glass_lens.frag).
+          for sh in glass_engine glass_lens; do
+            [[ -f "$src/shaders/$sh.frag" ]] || continue
+            cp "$src/shaders/$sh.frag" "$dst/shaders/$sh.frag"
+            if ! grep -q "shaders/$sh.frag" "$dst/pubspec.yaml"; then
+              python3 - "$dst/pubspec.yaml" "$sh" <<'PY'
+          import sys
+          p, sh = sys.argv[1], sys.argv[2]
+          s = open(p).read()
+          s = s.replace("    - shaders/liquid_glass.frag\n", "    - shaders/liquid_glass.frag\n    - shaders/%s.frag\n" % sh, 1)
+          open(p, "w").write(s)
+          PY
+            fi
+          done
+          for f in lib/src/pocket_surface/glass_engine.dart lib/src/pocket_surface/glass_lens.dart lib/src/pocket_surface.dart lib/src/pocket_view.dart lib/src/pocket_view/state_surface_builders.dart lib/src/pocket_host_fonts.dart; do
+            [[ -f "$src/$f" ]] || continue
+            mkdir -p "$(dirname "$dst/$f")"
+            cp "$src/$f" "$dst/$f"
+          done
+          grep -n 'glass_engine\|glass_lens' "$dst/pubspec.yaml"
+          echo "Engine glass overlaid on $dst from Pocket $(git -C pocket-source rev-parse --short HEAD)"
+
+      - name: Setup Node.js 24
+        uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+
+      - name: Setup Bun 1.3.9
+        uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: 1.3.9
+
+      - name: Setup Python 3.12
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Setup Rust
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Build Pocket guest toolchain from source
+        working-directory: pocket-source/sdk
+        run: |
+          set -euo pipefail
+          python3 scripts/prepare_upstream.py
+          bun install --frozen-lockfile --cwd .cache/pocketjs
+          npm install --ignore-scripts --legacy-peer-deps --no-audit --no-fund
+          cargo build --locked --release --manifest-path native/Cargo.toml --bin pocketjs_bytecode
+          bin="$PWD/native/target/release/pocketjs_bytecode"
+          test -x "$bin"
+          {
+            echo "POCKET_BYTECODE_BIN=$bin"
+            echo "POCKET_BUN=$(command -v bun)"
+            echo "POCKET_SOURCE_BUILD=1"
+          } >> "$GITHUB_ENV"
+
+      - name: Build production guest bytecode (no demo data, no dev tools)
+        working-directory: babylink-source/js
+        env:
+          POCKET_SDK_PATH: ${{ github.workspace }}/pocket-source/sdk
+          BABYLINK_STRIP_DEVTOOLS: "1"
+        run: |
+          set -euo pipefail
+          bun install --ignore-scripts --no-frozen-lockfile
+          bun run build:prod
+          bun test tests/babylink_production_zero_demo.test.ts
+          if grep -q "小果果" ../assets/app.qjbc; then
+            echo "::error::assets/app.qjbc still holds demo data"
+            exit 1
+          fi
+          ls -l ../assets/app.qjbc ../assets/app.pak
+
+      - name: Bundle the guest's external images as Flutter assets
+        working-directory: babylink-source
+        run: |
+          set -euo pipefail
+          for d in js/assets/*/; do
+            name="$(basename "$d")"
+            [[ "$name" == "svg" ]] && continue
+            find "$d" -name '*.png' -print -quit | grep -q . || continue
+            mkdir -p "assets/$name"
+            cp -R "$d." "assets/$name/"
+          done
+          for appdir in js/apps/*/; do
+            app="$(basename "$appdir")"
+            [[ -d "${appdir}assets" && -d "assets/apps/$app" ]] || continue
+            cp -R "${appdir}assets/." "assets/apps/$app/"
+          done
+          python3 - <<'PY2'
+          import os, re
+          dirs = sorted({os.path.dirname(os.path.join(root, f)) for root, _, files in os.walk("assets")
+                         for f in files if f.endswith(".png") and not root.startswith("assets/icons")})
+          text = open("pubspec.yaml").read()
+          have = set(re.findall(r"^    - (\S+)$", text, re.M))
+          add = [f"    - {d}/" for d in dirs if f"{d}/" not in have]
+          text = re.sub(r"^(  assets:\n)", lambda m: m.group(1) + "".join(l + "\n" for l in add), text, count=1, flags=re.M)
+          open("pubspec.yaml", "w").write(text)
+          print(f"added {len(add)} asset folders to pubspec.yaml")
+          PY2
+
+      - name: Check guest bytecode matches the open SDK runtime
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          import json, sys
+          sdk = json.load(open("pocket-open-sdk/manifest.json"))
+          guest = json.load(open("babylink-source/assets/app.bytecode.json"))
+          want, have = sdk.get("bytecodeAbi"), guest.get("runtimeAbi")
+          print(f"open SDK {sdk.get('sdkVersion')} bytecodeAbi: {want}; guest runtimeAbi: {have}")
+          if want != have:
+              print("::error::Guest bytecode ABI does not match the open SDK runtime")
+              sys.exit(1)
+          PY
+
+      - name: Select the newest Xcode 27
+        run: |
+          set -euo pipefail
+          sw_vers
+          ls -d /Applications/Xcode_*.app | sed 's|/Applications/||'
+          pick="$(ls -d /Applications/Xcode_27*.app | sed -E 's|.*/Xcode_([0-9.]+)\.app|\1|' \
+            | sort -t. -k1,1n -k2,2n -k3,3n | tail -n 1)"
+          [[ -n "$pick" ]] || { echo "::error::No Xcode 27 on this runner"; exit 1; }
+          sudo xcode-select -s "/Applications/Xcode_${pick}.app"
+          echo "DEVELOPER_DIR=/Applications/Xcode_${pick}.app/Contents/Developer" >> "$GITHUB_ENV"
+          xcodebuild -version
+
+      - name: Read Flutter version
+        id: flutter-version
+        working-directory: babylink-source
+        run: echo "version=$(python3 -c 'import json; print(json.load(open(".fvmrc"))["flutter"])')" >> "$GITHUB_OUTPUT"
+
+      - name: Setup Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          flutter-version: ${{ steps.flutter-version.outputs.version }}
+          cache: true
+
+      - name: Install XcodeGen
+        run: |
+          set -euo pipefail
+          command -v xcodegen >/dev/null || brew install xcodegen
+          xcodegen --version
+          pod --version
+
+      - name: Generate the Xcode project
+        working-directory: babylink-source
+        run: |
+          set -euo pipefail
+          flutter --version
+          flutter pub get
+          flutter build ios --config-only --release --tree-shake-icons --split-debug-info=build/symbols/ios --no-pub
+          cd ios
+          xcodegen generate --spec project.yml
+          pod install --no-repo-update || pod install --repo-update
+
+      # The archive's actool step has crashed on BabyLink's Icon Composer icon
+      # (ios/Runner/AppIcon.icon). Compile the icon alone first, along with a few
+      # simplified copies to show which part trips actool. If the real icon
+      # fails, this CI build uses the PNG AppIcon.appiconset that sits beside it.
+
+      - name: Check the Icon Composer app icon
+        working-directory: babylink-source/ios
+        run: |
+          set -euo pipefail
+          icon=Runner/AppIcon.icon
+          [[ -d "$icon" ]] || { echo "No AppIcon.icon; using the asset catalog icon"; exit 0; }
+          work="$RUNNER_TEMP/iconcheck"; rm -rf "$work"; mkdir -p "$work"
+          try() {
+            local name="$1" dir="$2" out="$work/out-$1"
+            mkdir -p "$out"
+            if xcrun actool "$dir" --compile "$out" --platform iphoneos --minimum-deployment-target 15.0 \
+                 --app-icon AppIcon --target-device iphone --target-device ipad \
+                 --output-partial-info-plist "$out/partial.plist" --output-format human-readable-text \
+                 > "$out/log.txt" 2>&1; then
+              echo "icon check $name: ok"; return 0
+            fi
+            echo "icon check $name: failed"; grep -iE "error|exception|warning" "$out/log.txt" | cut -c1-200 | head -n 3 || true
+            return 1
+          }
+          variant() {
+            local name="$1" expr="$2"
+            cp -R "$icon" "$work/$name.icon"
+            python3 - "$work/$name.icon/icon.json" "$expr" <<'PY'
+          import json, sys
+          path, expr = sys.argv[1], sys.argv[2]
+          d = json.load(open(path))
+          def strip(o, key):
+              if isinstance(o, dict):
+                  o.pop(key, None)
+                  for v in o.values(): strip(v, key)
+              elif isinstance(o, list):
+                  for v in o: strip(v, key)
+          if expr == "no-tinted":
+              d["fill-specializations"] = [x for x in d.get("fill-specializations", []) if x.get("appearance") != "tinted"]
+          elif expr == "no-specializations":
+              strip(d, "fill-specializations"); strip(d, "hidden-specializations")
+          elif expr == "no-blur":
+              strip(d, "blur-material")
+          elif expr == "squares-only":
+              d["supported-platforms"] = {"squares": "shared"}
+          json.dump(d, open(path, "w"), indent=2)
+          PY
+            try "$name" "$work/$name.icon" || true
+          }
+          if try original "$icon"; then
+            echo "ICON_MODE=icon" >> "$GITHUB_ENV"; exit 0
+          fi
+          for v in no-tinted no-specializations no-blur squares-only; do variant "$v" "$v"; done
+          echo "::warning::AppIcon.icon does not compile with $(xcodebuild -version | head -n 1); this build uses the PNG AppIcon.appiconset instead"
+          rm -rf "$icon"
+          xcodegen generate --spec project.yml
+          pod install --no-repo-update
+          echo "ICON_MODE=appiconset" >> "$GITHUB_ENV"
+
+      - name: Build the app for the simulator (Release, else Debug)
+        working-directory: babylink-source
+        run: |
+          set -uo pipefail
+          build() {
+            xcodebuild \
+              -workspace ios/Runner.xcworkspace \
+              -scheme Runner \
+              -configuration "$1" \
+              -sdk iphonesimulator \
+              -destination 'generic/platform=iOS Simulator' \
+              -derivedDataPath build/dd \
+              ARCHS=arm64 EXCLUDED_ARCHS=x86_64 ONLY_ACTIVE_ARCH=NO \
+              CODE_SIGNING_ALLOWED=NO \
+              build > "$RUNNER_TEMP/build-$1.log" 2>&1
+          }
+          mode=""
+          if build Release; then
+            mode=Release
+          else
+            echo "::warning::Release build for the simulator failed; building Debug"
+            grep -E "error:|Error:" "$RUNNER_TEMP/build-Release.log" | cut -c1-300 | tail -n 15 || true
+            flutter build ios --simulator --debug --no-codesign --config-only --no-pub
+            (cd ios && xcodegen generate --spec project.yml && pod install --no-repo-update)
+            build Debug || { grep -E "error:" "$RUNNER_TEMP/build-Debug.log" | cut -c1-300 | tail -n 30; exit 1; }
+            mode=Debug
+          fi
+          app="$(ls -d build/dd/Build/Products/${mode}-iphonesimulator/*.app | head -n 1)"
+          echo "APP_PATH=$PWD/$app" >> "$GITHUB_ENV"
+          echo "BUILD_MODE=$mode" >> "$GITHUB_ENV"
+          echo "Built $app ($mode)"
+
+      - name: Open the app on the newest iOS simulator and look for a crash
+        run: |
+          set -uo pipefail
+          out="$RUNNER_TEMP/launch"
+          mkdir -p "$out"
+          xcrun simctl list runtimes | grep -i ios || true
+          device="$(xcrun simctl list devices available -j | python3 -c '
+          import json, re, sys
+          data = json.load(sys.stdin)["devices"]
+          def ver(rt):
+              m = re.search(r"iOS-(\d+)-(\d+)", rt)
+              return (int(m.group(1)), int(m.group(2))) if m else (0, 0)
+          rts = sorted((rt for rt in data if "iOS" in rt), key=ver, reverse=True)
+          for rt in rts:
+              ds = [d for d in data[rt] if d["name"].startswith("iPhone")]
+              pick = next((d for d in ds if "Pro" in d["name"]), None) or (ds[0] if ds else None)
+              if pick:
+                  print(pick["udid"], rt, pick["name"], file=sys.stderr)
+                  print(pick["udid"]); break')"
+          [[ -n "$device" ]] || { echo "::error::No iPhone simulator"; exit 1; }
+          bundle_id="$(/usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' "$APP_PATH/Info.plist")"
+          xcrun simctl boot "$device"
+          xcrun simctl bootstatus "$device" -b
+          xcrun simctl install "$device" "$APP_PATH"
+          reports="$HOME/Library/Logs/DiagnosticReports"
+          mkdir -p "$reports"
+          touch "$out/.start"
+          started="$(date -u '+%Y-%m-%d %H:%M:%S')"
+          xcrun simctl launch --console-pty "$device" "$bundle_id" > "$out/console.log" 2>&1 &
+          launcher=$!
+          alive=""
+          for t in 5 10 20 30 45; do
+            sleep 5
+            if xcrun simctl spawn "$device" launchctl list 2>/dev/null | grep -q "UIKitApplication:$bundle_id"; then alive="yes at ${t}s"; else alive="no at ${t}s"; fi
+            echo "running: $alive"
+          done
+          xcrun simctl io "$device" screenshot "$out/launch.png" || true
+          kill "$launcher" 2>/dev/null || true
+          sleep 3
+          xcrun simctl spawn "$device" log show --style compact --start "$started" \
+            --predicate 'process == "Runner" OR (eventMessage CONTAINS "Runner" AND (eventMessage CONTAINS "crash" OR eventMessage CONTAINS "terminat"))' \
+            > "$out/system.log" 2>/dev/null || true
+          echo "== build $BUILD_MODE; app running at the end: $alive"
+          echo "== console (last 120 lines)"; tail -n 120 "$out/console.log" | cut -c1-400
+          echo "== system log, errors and faults"; grep -E " E | F |error|fault|crash|abort|panic|exception" -i "$out/system.log" | tail -n 80 | cut -c1-400
+          found=0
+          while IFS= read -r f; do
+            found=1
+            cp "$f" "$out/"
+            echo "== crash report $(basename "$f")"
+            python3 "$GITHUB_WORKSPACE/ci-repo/tools/crash/print_ips.py" "$f" || head -n 150 "$f"
+          done < <(find "$reports" "$HOME/Library/Logs/CoreSimulator" -newer "$out/.start" \( -name "Runner*.ips" -o -name "Runner*.crash" -o -name "BabyLink*.ips" \) 2>/dev/null)
+          [[ $found == 1 ]] || echo "== no crash report written"
+          case "$alive" in yes*) echo "The app was still running after 45 s" ;; *) echo "::error::The app was not running 45 s after launch" ;; esac
+
+      - name: Keep the launch logs
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: launch-check
+          path: ${{ runner.temp }}/launch
+          if-no-files-found: ignore
+
+      - name: Remove private checkouts
+        if: always()
+        run: rm -rf "$GITHUB_WORKSPACE/babylink-source" "$GITHUB_WORKSPACE/pocket-source"

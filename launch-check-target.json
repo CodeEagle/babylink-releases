@@ -1,0 +1,8 @@
+{
+  "repository": "CodeEagle/BabyLink",
+  "source_sha": "3909c6f56c65aabd06d400d509a3ae3c223b1038",
+  "pocket_ref": "v0.1.46",
+  "pocket_guest_ref": "claude/glass-engine-v2",
+  "note": "TestFlight build 24 (3909c6f) crashed on launch on a phone; open it on the simulator built the TestFlight way",
+  "updated_at": "2026-12-19T02:50:00Z"
+}
