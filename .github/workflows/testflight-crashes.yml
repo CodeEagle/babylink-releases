@@ -1,0 +1,34 @@
+name: BabyLink TestFlight crash reports
+
+# Reads the crash reports that TestFlight testers sent for BabyLink from App Store
+# Connect and prints, for each, the build, the device model, the iOS version, why it
+# stopped and the crashed thread's frames. Testers' comments, device names and any
+# other personal detail are left out, because this repository and its logs are public.
+#
+# Starts when crash-report-target.json changes on main, or from the Actions tab.
+
+on:
+  push:
+    branches:
+      - main
+    paths:
+      - "crash-report-target.json"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  crashes:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: python3 -m pip install --quiet "pyjwt[crypto]==2.10.1" "requests==2.32.3"
+      - name: Read the crash reports
+        env:
+          APP_STORE_KEY: ${{ secrets.APP_STORE_KEY }}
+        run: python3 tools/crash/testflight_crashes.py crash-report-target.json
