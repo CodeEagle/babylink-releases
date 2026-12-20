@@ -38,7 +38,11 @@ export const DEMOS = [
   { slug: 'accordion', steps: [], after: 0 },
 ]
 
-export const STEP_MS = 1000 / 60
+// One frame of the docs recording: 1/60 s, or 1/120 s with MOTION_FPS=120 (ProMotion phones).
+export const MOTION_FPS = Number(process.env.MOTION_FPS) === 120 ? 120 : 60
+export const STEP_MS = 1000 / MOTION_FPS
+/** Frames of the recording in one 1/60 s: touches and drags keep their timing at either rate. */
+export const PER_60 = MOTION_FPS / 60
 
 export const demosOf = (list) => {
   if (!list || list === 'all') return DEMOS

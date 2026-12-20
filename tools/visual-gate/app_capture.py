@@ -27,6 +27,8 @@ ap.add_argument("--demos", default="")
 ap.add_argument("--perf", default="", help="a demo slug whose glass to keep moving while frame times are read, once with the reference shader as it is (fast=0) and once with the faster path (fast=1)")
 ap.add_argument("--perf-seconds", type=float, default=12.0)
 ap.add_argument("--budget", type=float, default=45, help="minutes after which no new demo is started")
+ap.add_argument("--trace-hz", type=int, default=0, help="with 60 or 120: the glass lab steps its motion 1/hz s a frame and records the values its glass is drawn with (app/trace.jsonl), for trace_compare.py")
+ap.add_argument("--bundle-id", default=os.environ.get("BUNDLE_ID", ""), help="the app's bundle id, to read the trace from its container")
 a = ap.parse_args()
 DPR = 3
 
@@ -180,6 +182,33 @@ if a.demos:
     order = a.demos.replace(",", " ").split()
     slugs = [s for s in order if s in slugs]
 
+def trace_file():
+    """The glass trace the app writes (pocket_view's glass_engine.dart): glass_trace.jsonl in its tmp folder."""
+    if not a.bundle_id:
+        return None
+    r = run("xcrun", "simctl", "get_app_container", a.device, a.bundle_id, "data", timeout=60)
+    path = (r.stdout or "").strip().splitlines()[-1] if r.returncode == 0 and r.stdout else ""
+    return os.path.join(path, "tmp", "glass_trace.jsonl") if path else None
+
+
+def clear_trace():
+    f = trace_file()
+    if f and os.path.exists(f):
+        os.remove(f)
+
+
+def take_trace(dest):
+    """Move the app's trace for this demo to `dest`; the number of lines it held."""
+    f = trace_file()
+    if not f or not os.path.exists(f):
+        print(f"::warning::no glass trace from the app ({f})", flush=True)
+        return 0
+    data = open(f).read()
+    open(dest, "w").write(data)
+    os.remove(f)
+    return data.count("\n")
+
+
 def capture_one(slug):
     global K  # crop_filter reads the screen's scale
     folder = os.path.join(a.gate, slug)
@@ -201,6 +230,9 @@ def capture_one(slug):
     # (In guest pt: the app lays a GUEST_WIDTH pt page across the screen.)
     sy = round((meta["hero"]["y"] + meta["hero"]["h"] / 2 - meta["viewport"]["h"] / 2) * GUEST_WIDTH / meta["viewport"]["w"]) if band and "y" in meta["hero"] else 0
     url = f"babylink://app/scene/glass_lab?demo={slug}&w={sw_}&h={sh_}&slow={a.slow:g}&theme={meta.get('scheme', 'light')}&fast=1&vy={vy}&sy={sy}"
+    if a.trace_hz:
+        url += f"&trace=1&hz={a.trace_hz}"
+        clear_trace()
     print(f"== {slug}: {url}", flush=True)
     # The app's frame log is read back from here once the demo has recorded (from the demo's own
     # opening, its warm-ups included; a live stream started minutes late on a busy runner).
@@ -307,6 +339,9 @@ def capture_one(slug):
         if r.returncode:
             print(f"::warning::{slug}: no frames from the recording: {r.stdout[-300:]}", flush=True)
         info["frames"] = len([n for n in os.listdir(app_dir) if n.startswith("f") and n.endswith(".png")])
+    if a.trace_hz:
+        info["trace_lines"] = take_trace(os.path.join(app_dir, "trace.jsonl"))
+        info["trace_hz"] = a.trace_hz
     json.dump(info, open(os.path.join(app_dir, "app.json"), "w"), indent=2)
     print(f"{slug}: stage {w}x{h} at ({left:.1f}, {top:.1f}) pt, {info.get('frames', 0)} frames, touches {info['touches']}", flush=True)
 

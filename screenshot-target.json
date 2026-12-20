@@ -1,15 +1,16 @@
 {
   "repository": "CodeEagle/BabyLink",
   "branch": "claude/glass-engine-v2",
-  "source_sha": "3909c6f56c65aabd06d400d509a3ae3c223b1038",
+  "source_sha": "b06e66cc81df8ad011f5d222939d92b11551be25",
   "pocket_ref": "v0.1.46",
-  "scenes": "layoutDark_today_liquid_glass layoutDark_feeding_liquid_glass layoutDark_allergy_liquid_glass layoutDark_health_liquid_glass layoutDark_growth_liquid_glass layoutDark_settings_liquid_glass dark_quick_add dark_sync_hub dark_book_cast",
-  "note": "restyle: docs text sizes, labels centred; gate retries a demo after a simulator stall",
-  "updated_at": "2026-12-18T02:38:55Z",
+  "scenes": "layoutDark_today_liquid_glass",
+  "note": "docs recorded 1/120 s a frame with their WebGL uniforms; the glass lab steps 1/120 s a frame and traces its glass values",
+  "updated_at": "2026-12-21T00:30:00Z",
   "pocket_guest_ref": "claude/glass-engine-v2",
-  "gate": "popover,menu,tabs,toast,dialog,button",
+  "gate": "popover,menu,tabs,toast,dialog,button,switch,checkbox,slider",
   "gate_scheme": "dark",
   "interactions": false,
   "perf": "",
-  "runner": "macos-15"
+  "runner": "macos-15",
+  "motion_fps": 120
 }

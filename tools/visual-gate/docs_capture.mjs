@@ -17,7 +17,7 @@
 import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import path from 'node:path'
 import { pathToFileURL } from 'node:url'
-import { DEMOS, STEP_MS, demosOf } from './demos.mjs'
+import { DEMOS, PER_60, STEP_MS, demosOf } from './demos.mjs'
 
 const args = process.argv.slice(2)
 const opt = (name, fallback) => (args.includes(`--${name}`) ? args[args.indexOf(`--${name}`) + 1] : fallback)
@@ -74,6 +74,93 @@ const PRELUDE = `(() => {
       await frame()
     },
   }
+})()`
+// Every WebGL draw's uniforms, by name, with its canvas's box and opacity as the page shows it:
+// the values the glass is drawn with, frame by frame (ref/trace.jsonl), for trace_compare.py.
+const GLTRACE = `(() => {
+  if (window.__glTrace || !window.WebGL2RenderingContext) return
+  const P = WebGL2RenderingContext.prototype
+  const UBO = 0x8a11
+  const names = new WeakMap(), progs = new WeakMap(), state = new WeakMap(), using = new WeakMap(), views = new WeakMap()
+  const bound = new WeakMap(), bases = new WeakMap(), mirror = new WeakMap(), layouts = new WeakMap()
+  let nextView = 0, draws = []
+  const gul = P.getUniformLocation
+  P.getUniformLocation = function (prog, name) { const l = gul.call(this, prog, name); if (l) { names.set(l, name); progs.set(l, prog) } return l }
+  const up = P.useProgram
+  P.useProgram = function (p) { using.set(this, p); return up.call(this, p) }
+  for (const [fn, n] of [['uniform1f', 1], ['uniform2f', 2], ['uniform3f', 3], ['uniform4f', 4], ['uniform1i', 1]]) {
+    const o = P[fn]
+    P[fn] = function (l, a, b, c, d) {
+      const nm = l && names.get(l), pr = l && progs.get(l)
+      if (nm && pr) { let m = state.get(pr); if (!m) state.set(pr, (m = new Map())); m.set(nm, [a, b, c, d].slice(0, n)) }
+      return o.call(this, l, a, b, c, d)
+    }
+  }
+  // Uniform blocks (the controls' lens): a copy of every uniform buffer's bytes, read by name at a draw.
+  const bb = P.bindBuffer
+  P.bindBuffer = function (t, buf) { if (t === UBO) bound.set(this, buf); return bb.call(this, t, buf) }
+  const bbase = P.bindBufferBase
+  P.bindBufferBase = function (t, i, buf) { if (t === UBO) { bound.set(this, buf); let m = bases.get(this); if (!m) bases.set(this, (m = [])); m[i] = buf } return bbase.call(this, t, i, buf) }
+  const bdata = P.bufferData
+  P.bufferData = function (t, d, ...r) {
+    if (t === UBO) { const buf = bound.get(this); if (buf) mirror.set(buf, typeof d === 'number' ? new Uint8Array(d) : new Uint8Array(d.buffer ? d.buffer.slice(d.byteOffset, d.byteOffset + d.byteLength) : d)) }
+    return bdata.call(this, t, d, ...r)
+  }
+  const bsub = P.bufferSubData
+  P.bufferSubData = function (t, off, d, so, len) {
+    if (t === UBO) {
+      const buf = bound.get(this), m = buf && mirror.get(buf)
+      if (m && d) {
+        const el = d.BYTES_PER_ELEMENT || 1
+        const src = new Uint8Array(d.buffer, d.byteOffset + (so || 0) * el, len ? len * el : d.byteLength - (so || 0) * el)
+        m.set(src.subarray(0, Math.max(0, Math.min(src.length, m.length - off))), off)
+      }
+    }
+    return bsub.call(this, t, off, d, so, len)
+  }
+  const SIZE = { 0x1406: 1, 0x8b50: 2, 0x8b51: 3, 0x8b52: 4 }
+  const blockValues = (gl, p) => {
+    let lay = layouts.get(p)
+    if (!lay) {
+      lay = []
+      const n = gl.getProgramParameter(p, gl.ACTIVE_UNIFORMS)
+      const idx = Array.from({ length: n }, (_, i) => i)
+      const offs = n ? gl.getActiveUniforms(p, idx, gl.UNIFORM_OFFSET) : []
+      const blocks = n ? gl.getActiveUniforms(p, idx, gl.UNIFORM_BLOCK_INDEX) : []
+      for (const i of idx) {
+        const info = gl.getActiveUniform(p, i)
+        if (blocks[i] < 0 || !SIZE[info.type]) continue
+        lay.push([info.name.replace(/^.*\./, ''), offs[i], SIZE[info.type], gl.getActiveUniformBlockParameter(p, blocks[i], gl.UNIFORM_BLOCK_BINDING)])
+      }
+      layouts.set(p, lay)
+    }
+    const out = {}
+    for (const [name, off, size, binding] of lay) {
+      const buf = (bases.get(gl) || [])[binding], m = buf && mirror.get(buf)
+      if (!m) continue
+      const f = new Float32Array(m.buffer, m.byteOffset + off, size)
+      out[name] = Array.from(f)
+    }
+    return out
+  }
+  const r4 = (x) => Math.round(x * 1e4) / 1e4
+  const rec = (gl) => {
+    const p = using.get(gl)
+    if (!p) return
+    const u = {}
+    const m = state.get(p)
+    if (m) for (const [k, v] of m) u[k] = v.map(r4)
+    try { for (const [k, v] of Object.entries(blockValues(gl, p))) u[k] = v.map(r4) } catch {}
+    if (!u.uSize && !u.uCenter) return
+    const c = gl.canvas
+    if (!views.has(c)) views.set(c, nextView++)
+    let op = 1
+    for (let e = c; e && e.nodeType === 1; e = e.parentElement) op *= Number(getComputedStyle(e).opacity)
+    const b = c.getBoundingClientRect()
+    draws.push({ view: views.get(c), box: [b.x, b.y, b.width, b.height].map((x) => Math.round(x * 100) / 100), px: [c.width, c.height], opacity: r4(op), u })
+  }
+  for (const fn of ['drawArrays', 'drawElements']) { const o = P[fn]; P[fn] = function (...a) { try { rec(this) } catch {} return o.apply(this, a) } }
+  window.__glTrace = { take() { const d = draws; draws = []; return JSON.stringify(d) } }
 })()`
 const CLOCK = `${clockSource({ epoch: EPOCH })};window.__clock.freeze()`
 const HERO = `(document.querySelector('main .bg-stage') ?? document.querySelector('.bg-stage'))`
@@ -147,7 +234,7 @@ writeFileSync(path.join(out, 'docs-summary.txt'), summary.join('\n') + '\n')
 
 async function record(demo, folder, browser) {
   {
-    const tab = await openTab(browser, { phone: PHONE, inject: [PRELUDE, CLOCK] })
+    const tab = await openTab(browser, { phone: PHONE, inject: [PRELUDE, GLTRACE, CLOCK] })
     await tab.send('Network.setBlockedURLs', { urls: ['*v.akalan.dev*', '*api.github.com*'] })
     await tab.send('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-color-scheme', value: scheme }] })
     const problems = []
@@ -161,14 +248,14 @@ async function record(demo, folder, browser) {
     }
     await step(Math.round(3200 / STEP_MS))
     await tab.evaluate(`(() => { const st = ${HERO}; if (st) st.scrollIntoView({ block: 'center', behavior: 'instant' }) })()`)
-    await step(90)
+    await step(Math.round(1500 / STEP_MS))
     const hero = await stageBox(tab)
     if (!hero) throw new Error(`${demo.slug}: no hero stage on the page`)
     // A band of the screen in place of the stage: the page shows only the stage and the toasts.
     const band = demo.band ? { x: PHONE.width - demo.band.w, y: 0, w: demo.band.w, h: demo.band.h } : null
     if (band) {
       await tab.evaluate(`(() => { const st = document.createElement('style'); st.textContent = 'body * { visibility: hidden !important } .bg-stage, .bg-stage *, [data-slot=toast-region], [data-slot=toast-region] * { visibility: visible !important }'; document.head.appendChild(st) })()`)
-      await step(30)
+      await step(Math.round(500 / STEP_MS))
     }
     const stage = band ?? hero
     // Without WebGL2 the docs show their CSS fallback, which is not the glass: no reference then.
@@ -199,21 +286,23 @@ async function record(demo, folder, browser) {
         const fAt = f
         touches.push({ kind: 'tap', frame: fAt, at: frac(...at) })
         acts.push([f, () => tab.touch('touchStart', ...at)])
-        acts.push([f + 3, () => tab.touch('touchEnd')])
-        f += 4
+        acts.push([f + 3 * PER_60, () => tab.touch('touchEnd')])
+        f += 4 * PER_60
       } else if (kind === 'drag') {
         const r = await boxOf(tab, a)
         if (!r) throw new Error(`${demo.slug}: nothing on the page for ${JSON.stringify(a)}`)
         const at = (k) => { const e = 1 - (1 - k) * (1 - k); return [r.x + r.w * (b[0] + (c[0] - b[0]) * e), r.y + r.h * (b[1] + (c[1] - b[1]) * e)] }
-        touches.push({ kind: 'drag', frame: f, from: frac(...at(0)), to: frac(...at(1)), frames: d + 1 })
+        touches.push({ kind: 'drag', frame: f, from: frac(...at(0)), to: frac(...at(1)), frames: (d + 1) * PER_60 })
         acts.push([f, () => tab.touch('touchStart', ...at(0))])
-        for (let i = 1; i <= d; i++) acts.push([f + i, () => tab.touch('touchMove', ...at(i / d))])
-        acts.push([f + d + 1, () => tab.touch('touchEnd')])
-        f += d + 2
+        for (let i = 1; i <= d; i++) acts.push([f + i * PER_60, () => tab.touch('touchMove', ...at(i / d))])
+        acts.push([f + (d + 1) * PER_60, () => tab.touch('touchEnd')])
+        f += (d + 2) * PER_60
       } else throw new Error(`${demo.slug}: unknown step "${kind}"`)
     }
     const total = demo.steps.length ? f + Math.round(demo.after / STEP_MS) : 3
     const box = { x: stage.x * PHONE.dpr, y: stage.y * PHONE.dpr, w: stage.w * PHONE.dpr, h: stage.h * PHONE.dpr }
+    const trace = []
+    await tab.evaluate('window.__glTrace ? __glTrace.take() : "[]"')
     for (let i = 0; i < total; i++) {
       for (const [at, act] of acts) {
         if (at !== i) continue
@@ -221,6 +310,7 @@ async function record(demo, folder, browser) {
         await tab.evaluate(`__rec.settle().then(() => __rec.settle())`)
       }
       await step(1)
+      trace.push(`{"f":${i},"draws":${await tab.evaluate('window.__glTrace ? __glTrace.take() : "[]"')}}`)
       const png = Buffer.from((await tab.send('Page.captureScreenshot', { format: 'png', fromSurface: true, captureBeyondViewport: false })).data, 'base64')
       const img = decodePng(png)
       writeFileSync(path.join(folder, 'ref', `f${String(i).padStart(4, '0')}.png`), cropDown(img, box, MOTION_DOWN))
@@ -231,6 +321,7 @@ async function record(demo, folder, browser) {
     }
     const meta = { slug: demo.slug, url: `${url}/docs/${demo.slug}`, scheme, viewport: { w: PHONE.width, h: PHONE.height }, scale: PHONE.dpr / SCALE_DOWN, motion_scale: PHONE.dpr / MOTION_DOWN, fps: 1000 / STEP_MS, stage: { w: Math.round(stage.w), h: Math.round(stage.h), x: Math.round(stage.x), y: Math.round(stage.y) }, ...(band ? { band: demo.band, hero: { w: Math.round(hero.w), h: Math.round(hero.h), x: Math.round(hero.x), y: Math.round(hero.y) }, touch_space: 'screen' } : {}), touches, after: demo.after, frames: total, problems }
     writeFileSync(path.join(folder, 'meta.json'), JSON.stringify(meta, null, 2))
+    writeFileSync(path.join(folder, 'ref', 'trace.jsonl'), trace.join('\n') + '\n')
     summary.push(`${demo.slug}: stage ${meta.stage.w}x${meta.stage.h}, ${total} frames, ${touches.length} touches${problems.length ? `, page errors ${problems.length}` : ''}`)
     console.log(summary.at(-1))
   }
