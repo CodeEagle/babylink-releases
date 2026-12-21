@@ -1,9 +1,9 @@
 {
   "repository": "CodeEagle/BabyLink",
-  "source_sha": "2ebc6815b95c972c490d35e4fb714dd7e56aef20",
+  "source_sha": "91d98d3b028c2e3db78c7195514ffbcbab729967",
   "pocket_ref": "v0.1.46",
   "pocket_guest_ref": "claude/glass-engine-v2",
-  "note": "BabyLink 2ebc681 (lighter first mount) with Pocket f505149 native iOS library (JS on a 16 MB host stack): fixes the launch crash in build 24",
-  "updated_at": "2026-12-20T09:06:00+09:00",
+  "note": "BabyLink 91d98d3: liquid glass matched to the docs at 120 fps (popover/menu light on press, one joined glass, medium text width), with Pocket's native iOS library from claude/glass-engine-v2",
+  "updated_at": "2026-12-21T14:42:00+09:00",
   "native_from_source": true
 }
