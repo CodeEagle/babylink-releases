@@ -68,8 +68,7 @@ def metrics_ref(d):
     c, h = u.get("uCenter", [0, 0]), u.get("uHalf", [0, 0])
     m = {"x": box[0] + first(c, 0) * unit, "y": box[1] + first(c, 1) * unit,
          "w": 2 * first(h, 0) * unit, "h": 2 * first(h, 1) * unit,
-         "radius": first(u.get("uRadius"), 0) * unit, "opacity": d.get("opacity", 1),
-         "canvas_w": box[2], "canvas_h": box[3]}
+         "radius": first(u.get("uRadius"), 0) * unit, "opacity": d.get("opacity", 1)}
     for k, v in u.items():
         if k in ("uSize", "uCssPx", "uUnit", "uDevicePx", "uCenter", "uHalf", "uRoom"):
             continue
@@ -87,8 +86,7 @@ def metrics_app(line):
     c, h = val("uCenter"), val("uHalf")
     m = {"x": cv[0] + first(c, 0) * unit, "y": cv[1] + first(c, 1) * unit,
          "w": 2 * first(h, 0) * unit, "h": 2 * first(h, 1) * unit,
-         "radius": first(val("uRadius"), 0) * unit, "opacity": line.get("opacity", 1),
-         "canvas_w": cv[2], "canvas_h": cv[3]}
+         "radius": first(val("uRadius"), 0) * unit, "opacity": line.get("opacity", 1)}
     for n in lay:
         if n in ("uCanvas", "uCanvas2", "uCenter", "uHalf", UNIT[eff], "uDevicePx", "uRoom", "uFast") or re.match(r"uU\d+$|uR\d+$", n):
             continue
@@ -146,9 +144,15 @@ SHAPE = ("x", "y", "w", "h", "radius", "opacity")
 
 
 def differs(m0, m1, eps=0.05):
+    """Any value changed: the shape by more than eps px, any other value by more than 0.5%."""
     if m0 is None or m1 is None:
         return m0 is not m1
-    return any(abs(m1.get(k, 0) - m0.get(k, 0)) > (eps if k != "opacity" else 0.005) for k in SHAPE)
+    for k in set(m0) | set(m1):
+        a0, a1 = m0.get(k, 0), m1.get(k, 0)
+        lim = eps if k in ("x", "y", "w", "h", "radius") else max(0.005, 0.005 * max(abs(a0), abs(a1)))
+        if abs(a1 - a0) > lim:
+            return True
+    return False
 
 
 def onset(series_by_view, after):

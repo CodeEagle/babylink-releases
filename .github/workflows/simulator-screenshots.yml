@@ -817,6 +817,23 @@ jobs:
           done
           exit "$verdict"
 
+      # The release can be refused (HTTP 403 now and then): the glass traces and their comparison
+      # are printed here too, gzipped and base64-coded, so they can be read from the job's log.
+      - name: Print the glass traces into the log
+        if: always() && steps.shots.outputs.dir != ''
+        continue-on-error: true
+        env:
+          DIR: ${{ steps.shots.outputs.dir }}
+        run: |
+          shopt -s nullglob
+          for f in "$DIR"/gate_*trace*.jsonl "$DIR"/gate_trace_*.json "$DIR"/gate_trace.md; do
+            echo "::group::$(basename "$f")"
+            echo "GLASSDUMP-BEGIN $(basename "$f")"
+            gzip -9c "$f" | base64 -b 100
+            echo "GLASSDUMP-END $(basename "$f")"
+            echo "::endgroup::"
+          done
+
       - name: Upload screenshots
         if: always() && steps.shots.outputs.dir != ''
         uses: actions/upload-artifact@v4
@@ -837,14 +854,14 @@ jobs:
           tag="screens-${TARGET_SHA:0:7}-run${GITHUB_RUN_NUMBER}"
           shopt -s nullglob
           files=()
-          for f in "$DIR"/*.png "$DIR"/*.mp4 "$DIR"/*.log "$DIR"/*.md "$DIR"/*.json "$DIR"/*.txt; do
+          for f in "$DIR"/*.png "$DIR"/*.mp4 "$DIR"/*.log "$DIR"/*.md "$DIR"/*.json "$DIR"/*.jsonl "$DIR"/*.txt; do
             # GitHub refuses an empty file (HTTP 400 Bad Content-Length) and the whole upload with it:
             # a recording that a time limit cut off can be left empty, so leave such files out.
             if [[ -s "$f" ]]; then files+=("$f"); else echo "::warning::left out empty $(basename "$f")"; fi
           done
           # GitHub has refused this now and then (HTTP 403 on a run whose token can write): try
-          # three times, and pick up a release that a refused try left half made.
-          for try in 1 2 3; do
+          # five times, a minute apart, and pick up a release that a refused try left half made.
+          for try in 1 2 3 4 5; do
             if gh release view "$tag" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
               gh release upload "$tag" "${files[@]}" --repo "$GITHUB_REPOSITORY" --clobber && break
             elif gh release create "$tag" "${files[@]}" \
@@ -855,9 +872,9 @@ jobs:
               --notes "Simulator screenshots and videos of BabyLink at ${TARGET_SHA}, from run ${GITHUB_RUN_ID}."; then
               break
             fi
-            [[ $try == 3 ]] && exit 1
+            [[ $try == 5 ]] && exit 1
             echo "::warning::publishing the release failed (try $try), trying again"
-            sleep 30
+            sleep 60
           done
           echo "Published release $tag with ${#files[@]} files"
 
