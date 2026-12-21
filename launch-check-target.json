@@ -1,13 +1,11 @@
 {
   "repository": "CodeEagle/BabyLink",
-  "source_sha": "2ebc6815b95c972c490d35e4fb714dd7e56aef20",
+  "source_sha": "85d9883ee62b3c3cea6dbbf9f6b955581da2147a",
   "pocket_ref": "v0.1.46",
   "pocket_guest_ref": "claude/glass-engine-v2",
-  "note": "BabyLink 2ebc681 (shallow first mount) with Pocket f505149 native library (16 MB host stack): the build to upload",
-  "updated_at": "2026-12-19T13:50:00Z",
+  "note": "BabyLink 85d9883 built at 120 virtual frames a second: does it open?",
+  "updated_at": "2026-12-21T06:30:00Z",
   "stack_kb": [
-    384,
-    512,
     1008
   ],
   "compare_sha": "",

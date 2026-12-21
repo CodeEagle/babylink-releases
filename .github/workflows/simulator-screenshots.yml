@@ -412,6 +412,9 @@ jobs:
         working-directory: babylink-source/js
         env:
           POCKET_SDK_PATH: ${{ github.workspace }}/pocket-source/sdk
+          # The gate's recordings run the app at half speed on the simulator's 60 Hz screen
+          # (one virtual frame a display frame, 1/120 s of motion each): a 60 Hz bundle.
+          POCKET_TICK_HZ: "60"
         run: |
           set -euo pipefail
           bun install --ignore-scripts --no-frozen-lockfile
