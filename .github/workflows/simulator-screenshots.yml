@@ -59,7 +59,8 @@ jobs:
   docs-reference:
     name: Visual gate reference (docs demos)
     runs-on: ubuntu-24.04
-    timeout-minutes: 45
+    # 120 frames a second records twice the frames of 60.
+    timeout-minutes: 90
     outputs:
       demos: ${{ steps.pick.outputs.demos }}
       runner: ${{ steps.pick.outputs.runner }}
