@@ -123,6 +123,8 @@ def app_series(path):
     """surface id -> {frame: metrics}, the last build of each surface in a frame."""
     views, kinds = {}, {}
     for line in read_jsonl(path):
+        if "f" not in line or "id" not in line:
+            continue
         views.setdefault(line["id"], {})[line["f"]] = metrics_app(line)
         kinds[line["id"]] = line.get("kind", line.get("effect"))
     return views, kinds
@@ -189,6 +191,17 @@ def shape_distance(r, p):
         d += abs(mr["w"] - mp["w"]) + abs(mr["h"] - mp["h"])
         n += 1
     return d / n if n else math.inf
+
+
+def long_frames(path, limit_us=17000):
+    """The app's frames whose build or raster took longer than limit_us, from Flutter's frame timings."""
+    rows = [r for r in read_jsonl(path) if r.get("timing")]
+    if not rows:
+        return None
+    longs = [r for r in rows if r["build"] > limit_us or r["raster"] > limit_us]
+    worst = sorted(longs, key=lambda r: -max(r["build"], r["raster"]))[:6]
+    return {"frames": len(rows), "long": len(longs),
+            "worst": [{"build_ms": round(r["build"] / 1000, 1), "raster_ms": round(r["raster"] / 1000, 1), "span_ms": round(r["span"] / 1000, 1)} for r in worst]}
 
 
 def compare(slug):
@@ -303,6 +316,10 @@ for slug in slugs:
     json.dump(res, open(os.path.join(a.out, f"trace_{slug}.json"), "w"))
     drawn = chart(res, os.path.join(a.out, f"trace_{slug}.png"))
     lines.append(f"## {slug}: {res['frames']} frames at {res['fps']} fps (docs from frame {res['docs_start']}, app from {res['app_start']}){'' if drawn else ', no chart'}")
+    lf = long_frames(os.path.join(a.gate, slug, "app", "trace.jsonl"))
+    if lf:
+        worst = ", ".join(f"build {w['build_ms']} ms / raster {w['raster_ms']} ms" for w in lf["worst"])
+        lines.append(f"- app frames over 17 ms (a missed 60 Hz frame): {lf['long']} of {lf['frames']}{': ' + worst if worst else ''}")
     for v in res["views"]:
         lines.append(f"- docs view {v['docs_view']} ~ app {v['app_kind']} surface:")
         for row in v["values"][:10]:

@@ -1,7 +1,7 @@
 {
   "repository": "CodeEagle/BabyLink",
   "branch": "claude/glass-engine-v2",
-  "source_sha": "9c2843a439639d6c941001e27c2b82d33c7e03ff",
+  "source_sha": "4e67dd29219f45c3efee5640d6be6d986cdba283",
   "pocket_ref": "v0.1.46",
   "scenes": "layoutDark_today_liquid_glass",
   "note": "120 fps traces again: glass frame clock as the reference's; traces in the release and the log",
