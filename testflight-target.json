@@ -1,9 +1,9 @@
 {
   "repository": "CodeEagle/BabyLink",
-  "source_sha": "91d98d3b028c2e3db78c7195514ffbcbab729967",
+  "source_sha": "f33b2db367437aca65467b98679805081b4a4122",
   "pocket_ref": "v0.1.46",
   "pocket_guest_ref": "claude/glass-engine-v2",
-  "note": "BabyLink 91d98d3: liquid glass matched to the docs at 120 fps (popover/menu light on press, one joined glass, medium text width), with Pocket's native iOS library from claude/glass-engine-v2",
-  "updated_at": "2026-12-21T14:42:00+09:00",
+  "note": "BabyLink f33b2db: app built at 120 virtual frames a second (stutter on 120 Hz iPhones), clear glass tab bar; Pocket's native iOS library from claude/glass-engine-v2",
+  "updated_at": "2026-12-21T16:57:00+09:00",
   "native_from_source": true
 }
