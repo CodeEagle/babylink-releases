@@ -1,9 +1,9 @@
 {
   "repository": "CodeEagle/BabyLink",
-  "source_sha": "f33b2db367437aca65467b98679805081b4a4122",
+  "source_sha": "5c05f1812057db2650c71ca0ba3d8b0131039516",
   "pocket_ref": "v0.1.46",
   "pocket_guest_ref": "claude/glass-engine-v2",
-  "note": "BabyLink f33b2db: app built at 120 virtual frames a second (stutter on 120 Hz iPhones), clear glass tab bar; Pocket's native iOS library from claude/glass-engine-v2",
-  "updated_at": "2026-12-21T16:57:00+09:00",
+  "note": "BabyLink 5c05f18: app rests at ~0 fps (no idle redraw), popup and Quick Add stay built and close on a press outside, frosted tab bar, three-finger frame readout; Pocket native iOS library from claude/glass-engine-v2",
+  "updated_at": "2026-12-22T08:35:00+09:00",
   "native_from_source": true
 }
