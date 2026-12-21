@@ -1,6 +1,6 @@
 {
   "repository": "CodeEagle/BabyLink",
-  "source_sha": "7f1696fe8bc38f02af9f50c646dd50cdda5a6366",
+  "source_sha": "58bbf798f4ab8098713b1abe855a904fbefcd8a4",
   "pocket_ref": "v0.1.46",
   "pocket_guest_ref": "claude/glass-engine-v2",
   "note": "BabyLink 214673c: popover layers stay mounted, frosted tab bar, frame-time readout: does it build and open?",
