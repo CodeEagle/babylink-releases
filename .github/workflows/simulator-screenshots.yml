@@ -344,7 +344,7 @@ jobs:
           fi
           dst="$(dirname "$(dirname "$frag")")"
           # The engine glass and, where this revision has it, the controls' lens (glass_lens.frag).
-          for sh in glass_engine glass_lens; do
+          for sh in glass_engine glass_lens glass_uiui; do
             [[ -f "$src/shaders/$sh.frag" ]] || continue
             cp "$src/shaders/$sh.frag" "$dst/shaders/$sh.frag"
             if ! grep -q "shaders/$sh.frag" "$dst/pubspec.yaml"; then
@@ -357,12 +357,12 @@ jobs:
           PY
             fi
           done
-          for f in lib/src/pocket_surface/glass_engine.dart lib/src/pocket_surface/glass_lens.dart lib/src/pocket_surface.dart lib/src/pocket_view.dart lib/src/pocket_view/state_surface_builders.dart lib/src/pocket_host_fonts.dart; do
+          for f in lib/src/pocket_surface/glass_engine.dart lib/src/pocket_surface/glass_lens.dart lib/src/pocket_surface/glass_uiui.dart lib/src/pocket_surface.dart lib/src/pocket_view.dart lib/src/pocket_view/state_surface_builders.dart lib/src/pocket_host_fonts.dart; do
             [[ -f "$src/$f" ]] || continue
             mkdir -p "$(dirname "$dst/$f")"
             cp "$src/$f" "$dst/$f"
           done
-          grep -n 'glass_engine\|glass_lens' "$dst/pubspec.yaml"
+          grep -n 'glass_engine\|glass_lens\|glass_uiui' "$dst/pubspec.yaml"
           echo "Engine glass overlaid on $dst from Pocket $(git -C pocket-source rev-parse --short HEAD)"
 
       - name: Setup Node.js 24
