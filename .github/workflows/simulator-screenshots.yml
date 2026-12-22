@@ -672,6 +672,10 @@ jobs:
               clip uiui_slider_1_hold hold 157 704 1.0
               clip uiui_slider_2_drag axe swipe --start-x 157 --start-y 704 --end-x 300 --end-y 704 --duration 1.0 --delta 6 --udid "$device"
               clip uiui_slider_3_past_end axe swipe --start-x 300 --start-y 704 --end-x 390 --end-y 704 --duration 0.8 --delta 6 --udid "$device"
+              # The context menu: the "Menu" glass button at (232, 419) opens it; a press low on the
+              # screen, outside the menu, closes it.
+              CLIP_TAIL=3 clip uiui_menu_1_open axe tap -x 232 -y 419 --udid "$device"
+              CLIP_TAIL=3 clip uiui_menu_2_close axe tap -x 120 -y 820 --udid "$device"
             fi
             open_url "babylink://app/scene/layout_today_chalk_ruler"
             sleep 3
