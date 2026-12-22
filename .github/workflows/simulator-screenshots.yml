@@ -686,6 +686,15 @@ jobs:
             if [[ " $SCENES " == *" uiuiDark_today_liquid_glass "* ]]; then
               bar_scene=uiuiDark_today_liquid_glass; slow_scene=uiuiDark_health_liquid_glass
             fi
+            # UiUi Quick Add opened and closed by deep link, so the clip does not depend on AXe's
+            # taps (its input service drops out on these runners): the quick_add scene with
+            # ?glass=uiui opens it; going back to the today scene closes it.
+            if [[ "$bar_scene" == uiuiDark_* ]]; then
+              open_url "babylink://app/scene/$bar_scene"
+              sleep 4
+              CLIP_TAIL=3 clip uiui_qa_1_open open_url "babylink://app/scene/quick_add?glass=uiui"
+              CLIP_TAIL=3 clip uiui_qa_2_close open_url "babylink://app/scene/$bar_scene"
+            fi
             open_url "babylink://app/scene/$bar_scene"
             sleep 3
             # Visit each tab once before recording. A page's first render
