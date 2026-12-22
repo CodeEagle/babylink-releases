@@ -668,6 +668,10 @@ jobs:
               clip uiui_seg_1_tap axe tap -x 283 -y 649 --udid "$device"
               clip uiui_seg_2_hold hold 283 649 1.0
               clip uiui_seg_3_drag axe swipe --start-x 283 --start-y 649 --end-x 83 --end-y 649 --duration 1.2 --delta 6 --udid "$device"
+              # The slider: its thumb at x 157 on y 704 (40%).
+              clip uiui_slider_1_hold hold 157 704 1.0
+              clip uiui_slider_2_drag axe swipe --start-x 157 --start-y 704 --end-x 300 --end-y 704 --duration 1.0 --delta 6 --udid "$device"
+              clip uiui_slider_3_past_end axe swipe --start-x 300 --start-y 704 --end-x 390 --end-y 704 --duration 0.8 --delta 6 --udid "$device"
             fi
             open_url "babylink://app/scene/layout_today_chalk_ruler"
             sleep 3
