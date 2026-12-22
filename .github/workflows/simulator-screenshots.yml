@@ -648,6 +648,19 @@ jobs:
               sleep 4
               shot lab_99_after_close
             fi
+            # The UiUi glass demos (scene glass_lab_uiui): its first switch tapped, held and
+            # dragged, and the tab bar lens left to step on its own. The stage is 334 x 552 pt,
+            # its top left corner at (16, 137) on the screen; the switch's centre is (309.5, 487).
+            if [[ " $SCENES " == *" glass_lab_uiui "* ]]; then
+              sleep 2
+              open_url "babylink://app/scene/glass_lab_uiui"
+              sleep 4
+              shot uiui_00_rest
+              clip uiui_switch_1_tap axe tap -x 310 -y 487 --udid "$device"
+              clip uiui_switch_2_hold hold 310 487 1.2
+              clip uiui_switch_3_drag axe swipe --start-x 292 --start-y 487 --end-x 330 --end-y 487 --duration 1.0 --delta 4 --udid "$device"
+              CLIP_TAIL=4 clip uiui_tabbar_steps sleep 0.1
+            fi
             open_url "babylink://app/scene/layout_today_chalk_ruler"
             sleep 3
             # Visit each tab once before recording. A page's first render
