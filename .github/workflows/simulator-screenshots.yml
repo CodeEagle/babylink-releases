@@ -648,22 +648,26 @@ jobs:
               sleep 4
               shot lab_99_after_close
             fi
-            # The UiUi glass demos (scene glass_lab_uiui): its first switch tapped, held and
-            # dragged, and the tab bar lens left to step on its own. The stage is 334 x 552 pt,
-            # its top left corner at (16, 137) on the screen; the switch's centre is (309.5, 487).
+            # The UiUi glass demos (scene glass_lab_uiui): a switch, the tab bar and the segmented
+            # control tapped, held and dragged. The stage is 334 x 690 pt, its top left corner at
+            # about (16, 67) on the screen (uiui_00_rest shows where).
             if [[ " $SCENES " == *" glass_lab_uiui "* ]]; then
               sleep 2
               open_url "babylink://app/scene/glass_lab_uiui"
               sleep 4
               shot uiui_00_rest
-              clip uiui_switch_1_tap axe tap -x 310 -y 487 --udid "$device"
-              clip uiui_switch_2_hold hold 310 487 1.2
-              clip uiui_switch_3_drag axe swipe --start-x 292 --start-y 487 --end-x 330 --end-y 487 --duration 1.0 --delta 4 --udid "$device"
-              # The tab bar: items at x 88, 151, 215, 278 on y 646.
-              clip uiui_tabbar_1_tap axe tap -x 151 -y 646 --udid "$device"
-              clip uiui_tabbar_2_tap axe tap -x 278 -y 646 --udid "$device"
-              clip uiui_tabbar_3_hold hold 278 646 1.2
-              clip uiui_tabbar_4_drag axe swipe --start-x 278 --start-y 646 --end-x 88 --end-y 646 --duration 1.4 --delta 6 --udid "$device"
+              clip uiui_switch_1_tap axe tap -x 310 -y 417 --udid "$device"
+              clip uiui_switch_2_hold hold 310 417 1.2
+              clip uiui_switch_3_drag axe swipe --start-x 292 --start-y 417 --end-x 330 --end-y 417 --duration 1.0 --delta 4 --udid "$device"
+              # The tab bar: items at x 88, 151, 215, 278 on y 576.
+              clip uiui_tabbar_1_tap axe tap -x 151 -y 576 --udid "$device"
+              clip uiui_tabbar_2_tap axe tap -x 278 -y 576 --udid "$device"
+              clip uiui_tabbar_3_hold hold 278 576 1.2
+              clip uiui_tabbar_4_drag axe swipe --start-x 278 --start-y 576 --end-x 88 --end-y 576 --duration 1.4 --delta 6 --udid "$device"
+              # The segmented control: segments at x 83, 183, 283 on y 649.
+              clip uiui_seg_1_tap axe tap -x 283 -y 649 --udid "$device"
+              clip uiui_seg_2_hold hold 283 649 1.0
+              clip uiui_seg_3_drag axe swipe --start-x 283 --start-y 649 --end-x 83 --end-y 649 --duration 1.2 --delta 6 --udid "$device"
             fi
             open_url "babylink://app/scene/layout_today_chalk_ruler"
             sleep 3
