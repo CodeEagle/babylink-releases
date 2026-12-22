@@ -703,14 +703,16 @@ jobs:
             # UiUi Quick Add opened and closed by deep link, so the clip does not depend on AXe's
             # taps (its input service drops out on these runners): the quick_add scene with
             # ?glass=uiui opens it; going back to the today scene closes it.
-            # Scrolling the today page: a quick flick up and back, then a slow drag. Each clip
-            # is read frame by frame afterwards (tools/scroll_judder.py) for frames that stall
-            # or jump inside the motion.
+            # Scrolling the today page by scene link (?fling=<v> flings it with v pt/s through
+            # the page's own drag-and-release path, ?drag=<n> drags it 1 pt a frame), so the
+            # clips do not depend on AXe. Each clip is read frame by frame afterwards
+            # (tools/scroll_judder.py) for frames that stall or jump inside the motion.
             open_url "babylink://app/scene/$bar_scene"
             sleep 4
-            CLIP_TAIL=3 clip scroll_1_flick_up axe swipe --start-x 201 --start-y 640 --end-x 201 --end-y 330 --duration 0.12 --delta 24 --udid "$device"
-            CLIP_TAIL=3 clip scroll_2_flick_down axe swipe --start-x 201 --start-y 330 --end-x 201 --end-y 640 --duration 0.12 --delta 24 --udid "$device"
-            CLIP_TAIL=1.5 clip scroll_3_slow_drag axe swipe --start-x 201 --start-y 620 --end-x 201 --end-y 380 --duration 2.0 --delta 2 --udid "$device"
+            CLIP_TAIL=3 clip scroll_1_fling_up open_url "babylink://app/scene/$bar_scene?fling=2400"
+            CLIP_TAIL=3 clip scroll_2_fling_down open_url "babylink://app/scene/$bar_scene?fling=-2400"
+            CLIP_TAIL=1 clip scroll_3_slow_drag open_url "babylink://app/scene/$bar_scene?drag=240"
+            CLIP_TAIL=3 clip scroll_4_fling_back open_url "babylink://app/scene/$bar_scene?fling=-3000"
             if [[ "$bar_scene" == uiuiDark_* ]]; then
               open_url "babylink://app/scene/$bar_scene"
               sleep 4
@@ -787,6 +789,7 @@ jobs:
           if compgen -G "$out/clip_scroll_*.mp4" >/dev/null && command -v ffmpeg >/dev/null 2>&1; then
             python3 -m pip install --quiet numpy >/dev/null 2>&1 || true
             for f in "$out"/clip_scroll_*.mp4; do
+              [[ "$f" == *_slow4x.mp4 ]] && continue
               python3 "$GITHUB_WORKSPACE/ci-repo/tools/scroll_judder.py" "$f" "${f%.mp4}_judder.json" || echo "::warning::scroll check failed for $f"
             done
           fi
