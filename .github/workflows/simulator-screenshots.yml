@@ -855,6 +855,7 @@ jobs:
         run: |
           shopt -s nullglob
           for f in "$DIR"/gate_*trace*.jsonl "$DIR"/gate_trace_*.json "$DIR"/gate_trace.md; do
+            [[ -f "$f" ]] || continue
             echo "::group::$(basename "$f")"
             echo "GLASSDUMP-BEGIN $(basename "$f")"
             gzip -9c "$f" | base64 -b 100
@@ -899,6 +900,18 @@ jobs:
               --title "BabyLink simulator screenshots ${TARGET_SHA:0:7} (run ${GITHUB_RUN_NUMBER})" \
               --notes "Simulator screenshots and videos of BabyLink at ${TARGET_SHA}, from run ${GITHUB_RUN_ID}."; then
               break
+            fi
+            if [[ $try == 2 ]]; then
+              # The repository holds 100 releases and GitHub has refused new ones since: put the
+              # files, named <tag>__<file>, on the carrier release instead.
+              carrier="screens-2ccea68-run133"
+              mkdir -p "$RUNNER_TEMP/carrier"
+              named=()
+              for f in "${files[@]}"; do cp "$f" "$RUNNER_TEMP/carrier/${tag}__$(basename "$f")"; named+=("$RUNNER_TEMP/carrier/${tag}__$(basename "$f")"); done
+              if gh release upload "$carrier" "${named[@]}" --repo "$GITHUB_REPOSITORY" --clobber; then
+                echo "Published ${#named[@]} files as ${tag}__* on release $carrier"
+                exit 0
+              fi
             fi
             [[ $try == 5 ]] && exit 1
             echo "::warning::publishing the release failed (try $try), trying again"

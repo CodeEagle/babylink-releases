@@ -118,6 +118,15 @@ jobs:
               --notes "UiUi KitGallery (ktiays/UiUi ${{ steps.target.outputs.sha }}, MIT License, Copyright (c) 2025-2026 ktiays), WebGL 2, recorded in headless Chrome."; then
               exit 0
             fi
+            if [[ $try == 2 ]]; then
+              # 100 releases and GitHub refuses new ones: name the files <tag>__<file> on the
+              # first reference release instead.
+              carrier="uiui-ref-7d42952984f3b263f32e5a1b0ec54af8c217b15b-run1"
+              mkdir -p "$RUNNER_TEMP/carrier"
+              named=()
+              for f in "${files[@]}"; do cp "$f" "$RUNNER_TEMP/carrier/${tag}__$f"; named+=("$RUNNER_TEMP/carrier/${tag}__$f"); done
+              gh release upload "$carrier" "${named[@]}" --repo "$GITHUB_REPOSITORY" --clobber && exit 0
+            fi
             echo "::warning::release try $try refused; waiting a minute"
             sleep 60
           done
