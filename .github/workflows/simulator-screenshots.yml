@@ -677,9 +677,9 @@ jobs:
               clip uiui_stepper_2_hold_plus hold 126 333 2.0
               clip uiui_stepper_3_tap_minus axe tap -x 79 -y 333 --udid "$device"
               # The context menu: the "Menu" glass button at (232, 419) opens it; a press low on the
-              # screen, outside the menu, closes it.
+              # stage, outside the menu (on the clear glass panel), closes it.
               CLIP_TAIL=3 clip uiui_menu_1_open axe tap -x 232 -y 419 --udid "$device"
-              CLIP_TAIL=3 clip uiui_menu_2_close axe tap -x 120 -y 820 --udid "$device"
+              CLIP_TAIL=3 clip uiui_menu_2_close axe tap -x 60 -y 475 --udid "$device"
             fi
             # With a UiUi app scene asked for, the bar and Quick Add are recorded in UiUi glass.
             bar_scene=layout_today_chalk_ruler; slow_scene=layout_health_chalk_ruler
