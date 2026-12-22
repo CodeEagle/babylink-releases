@@ -659,7 +659,11 @@ jobs:
               clip uiui_switch_1_tap axe tap -x 310 -y 487 --udid "$device"
               clip uiui_switch_2_hold hold 310 487 1.2
               clip uiui_switch_3_drag axe swipe --start-x 292 --start-y 487 --end-x 330 --end-y 487 --duration 1.0 --delta 4 --udid "$device"
-              CLIP_TAIL=4 clip uiui_tabbar_steps sleep 0.1
+              # The tab bar: items at x 88, 151, 215, 278 on y 646.
+              clip uiui_tabbar_1_tap axe tap -x 151 -y 646 --udid "$device"
+              clip uiui_tabbar_2_tap axe tap -x 278 -y 646 --udid "$device"
+              clip uiui_tabbar_3_hold hold 278 646 1.2
+              clip uiui_tabbar_4_drag axe swipe --start-x 278 --start-y 646 --end-x 88 --end-y 646 --duration 1.4 --delta 6 --udid "$device"
             fi
             open_url "babylink://app/scene/layout_today_chalk_ruler"
             sleep 3
