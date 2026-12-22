@@ -19,12 +19,17 @@ W, H, DPR = 402, 874, 3
 # Gestures per page, in page points: ("tap", x, y), ("drag", x0, y0, x1, y1, seconds), ("wait", s).
 # Points are where KitGallery's phone layout puts the controls; the stills show where they are.
 GESTURES = {
-    "Tab Bar": [("wait", 1.0), ("tap", 0.62, 0.92), ("wait", 1.2), ("tap", 0.38, 0.92), ("wait", 1.2),
-                ("drag", 0.2, 0.92, 0.8, 0.92, 1.2), ("wait", 1.5)],
-    "Liquid Lens": [("wait", 1.0), ("tap", 0.62, 0.92), ("wait", 1.2), ("drag", 0.2, 0.92, 0.8, 0.92, 1.2), ("wait", 1.5)],
-    "Switch": [("wait", 1.0), ("tap", 0.3, 0.3), ("wait", 1.2), ("tap", 0.3, 0.3), ("wait", 1.2)],
-    "Segmented Control": [("wait", 1.0), ("tap", 0.75, 0.25), ("wait", 1.2), ("tap", 0.25, 0.25), ("wait", 1.2)],
-    "Slider": [("wait", 1.0), ("drag", 0.3, 0.3, 0.7, 0.3, 1.0), ("wait", 1.2)],
+    # Fractions of the 402 x 874 pt page, read from the stills of run 1.
+    "Tab Bar": [("wait", 1.0), ("tap", 0.498, 0.951), ("wait", 1.5), ("tap", 0.711, 0.951), ("wait", 1.5),
+                ("tap", 0.286, 0.951), ("wait", 1.5), ("hold", 0.286, 0.951, 1.0), ("wait", 1.0),
+                ("drag", 0.286, 0.951, 0.711, 0.951, 1.2), ("wait", 1.5)],
+    "Liquid Lens": [("wait", 1.0), ("tap", 0.2, 0.31), ("wait", 1.5), ("hold", 0.4, 0.31, 1.0), ("wait", 1.0),
+                    ("drag", 0.17, 0.31, 0.25, 0.31, 0.8), ("wait", 1.5)],
+    "Switch": [("wait", 1.0), ("tap", 0.84, 0.173), ("wait", 1.5), ("tap", 0.84, 0.173), ("wait", 1.5),
+               ("hold", 0.84, 0.232, 1.0), ("wait", 1.0), ("drag", 0.81, 0.173, 0.87, 0.173, 0.8), ("wait", 1.5)],
+    "Segmented Control": [("wait", 1.0), ("tap", 0.78, 0.175), ("wait", 1.5), ("tap", 0.22, 0.175), ("wait", 1.5),
+                          ("drag", 0.22, 0.175, 0.78, 0.175, 1.0), ("wait", 1.5)],
+    "Slider": [("wait", 1.0), ("hold", 0.5, 0.453, 1.0), ("wait", 1.0), ("drag", 0.5, 0.453, 0.85, 0.453, 1.0), ("wait", 1.5)],
 }
 
 
@@ -57,6 +62,12 @@ def main() -> None:
                     page.mouse.move(x, y)
                     page.mouse.down()
                     time.sleep(0.12)
+                    page.mouse.up()
+                elif g[0] == "hold":
+                    x, y = g[1] * W, g[2] * H
+                    page.mouse.move(x, y)
+                    page.mouse.down()
+                    time.sleep(g[3])
                     page.mouse.up()
                 elif g[0] == "drag":
                     x0, y0, x1, y1, secs = g[1] * W, g[2] * H, g[3] * W, g[4] * H, g[5]
