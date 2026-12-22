@@ -1,0 +1,104 @@
+name: UiUi glass reference
+
+# Builds UiUi's KitGallery (github.com/ktiays/UiUi, MIT) for the browser on its WebGL 2
+# backend and records its component pages in headless Chrome: the reference that
+# Pocket's UiUi glass (@pocket/uiui_glass) is held against. Publishes the stills and
+# recordings as a release (uiui-ref-<uiui sha>-runN).
+#
+# Starts when uiui-reference.json changes on main, or from the Actions tab.
+
+on:
+  push:
+    branches:
+      - main
+    paths:
+      - "uiui-reference.json"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  reference:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    steps:
+      - name: Checkout CI runner repository
+        uses: actions/checkout@v4
+        with:
+          path: ci-repo
+          persist-credentials: false
+
+      - name: Read the target
+        id: target
+        run: |
+          set -euo pipefail
+          sha="$(python3 -c 'import json; print(json.load(open("ci-repo/uiui-reference.json"))["uiui_sha"])')"
+          [[ "$sha" =~ ^[0-9a-f]{7,40}$ ]] || { echo "::error::uiui_sha must be a hex commit"; exit 1; }
+          components="$(python3 -c 'import json; print("|".join(json.load(open("ci-repo/uiui-reference.json")).get("components", [])))')"
+          [[ -z "$components" || "$components" =~ ^[A-Za-z\ \&\|]+$ ]] || { echo "::error::bad component names"; exit 1; }
+          echo "sha=$sha" >> "$GITHUB_OUTPUT"
+          echo "components=$components" >> "$GITHUB_OUTPUT"
+
+      - name: Checkout UiUi
+        run: |
+          set -euo pipefail
+          git clone --filter=blob:none https://github.com/ktiays/UiUi.git uiui
+          git -C uiui checkout --quiet "${{ steps.target.outputs.sha }}"
+          git -C uiui log --oneline -1
+
+      - name: Install build tools
+        run: |
+          set -euo pipefail
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq ninja-build cmake ffmpeg >/dev/null
+          cmake --version | head -1
+
+      - name: Cache Emscripten and IPR
+        uses: actions/cache@v4
+        with:
+          path: |
+            uiui/External
+          key: uiui-external-${{ steps.target.outputs.sha }}
+
+      - name: Build KitGallery for the web (WebGL 2)
+        working-directory: uiui
+        run: |
+          set -euo pipefail
+          python3 script/web/build.py --backend webgl --dist "$RUNNER_TEMP/gallery" 2>&1 | tail -n 60
+          ls -la "$RUNNER_TEMP/gallery"
+
+      - name: Install Playwright Chromium
+        run: |
+          set -euo pipefail
+          python3 -m pip install --quiet playwright==1.49.1
+          python3 -m playwright install --with-deps chromium >/dev/null
+
+      - name: Record the gallery
+        env:
+          COMPONENTS: ${{ steps.target.outputs.components }}
+        run: |
+          set -euo pipefail
+          cd "$RUNNER_TEMP/gallery"
+          python3 -m http.server 8780 --bind 127.0.0.1 >/dev/null 2>&1 &
+          sleep 2
+          IFS='|' read -r -a names <<< "${COMPONENTS}"
+          python3 "$GITHUB_WORKSPACE/ci-repo/tools/uiui-reference/capture.py" http://127.0.0.1:8780 "$RUNNER_TEMP/ref" "${names[@]}"
+          cd "$RUNNER_TEMP/ref"
+          for f in *.webm; do
+            [[ -f "$f" ]] || continue
+            ffmpeg -hide_banner -loglevel error -y -i "$f" -c:v libx264 -pix_fmt yuv420p -movflags +faststart "${f%.webm}.mp4"
+          done
+          ls -la
+
+      - name: Publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          cd "$RUNNER_TEMP/ref"
+          tag="uiui-ref-${{ steps.target.outputs.sha }}-run${GITHUB_RUN_NUMBER}"
+          files=( *.png *.mp4 *_console.txt report.json )
+          gh release create "$tag" "${files[@]}" --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" \
+            --prerelease --latest=false --title "$tag" \
+            --notes "UiUi KitGallery (ktiays/UiUi ${{ steps.target.outputs.sha }}, MIT License, Copyright (c) 2025-2026 ktiays), WebGL 2, recorded in headless Chrome."
