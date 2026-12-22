@@ -91,6 +91,15 @@ jobs:
           done
           ls -la
 
+      - name: Keep the recordings as an artifact
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: uiui-reference-${{ steps.target.outputs.sha }}
+          path: ${{ runner.temp }}/ref
+          retention-days: 7
+          if-no-files-found: ignore
+
       - name: Publish
         env:
           GH_TOKEN: ${{ github.token }}
@@ -99,6 +108,17 @@ jobs:
           cd "$RUNNER_TEMP/ref"
           tag="uiui-ref-${{ steps.target.outputs.sha }}-run${GITHUB_RUN_NUMBER}"
           files=( *.png *.mp4 *_console.txt report.json )
-          gh release create "$tag" "${files[@]}" --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" \
-            --prerelease --latest=false --title "$tag" \
-            --notes "UiUi KitGallery (ktiays/UiUi ${{ steps.target.outputs.sha }}, MIT License, Copyright (c) 2025-2026 ktiays), WebGL 2, recorded in headless Chrome."
+          # GitHub refuses this now and then (HTTP 403 with a token that can write): try five
+          # times, a minute apart, and pick up a release that a refused try left half made.
+          for try in 1 2 3 4 5; do
+            if gh release view "$tag" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+              gh release upload "$tag" "${files[@]}" --repo "$GITHUB_REPOSITORY" --clobber && exit 0
+            elif gh release create "$tag" "${files[@]}" --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" \
+              --prerelease --latest=false --title "$tag" \
+              --notes "UiUi KitGallery (ktiays/UiUi ${{ steps.target.outputs.sha }}, MIT License, Copyright (c) 2025-2026 ktiays), WebGL 2, recorded in headless Chrome."; then
+              exit 0
+            fi
+            echo "::warning::release try $try refused; waiting a minute"
+            sleep 60
+          done
+          exit 1
