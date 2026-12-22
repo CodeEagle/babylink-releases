@@ -417,6 +417,10 @@ jobs:
           POCKET_TICK_HZ: "60"
         run: |
           set -euo pipefail
+          # "tick_hz" in screenshot-target.json builds at another rate (120 is the phone's build).
+          hz="$(python3 -c 'import json,sys; print(int(json.load(open(sys.argv[1])).get("tick_hz", 60)))' "$GITHUB_WORKSPACE/ci-repo/screenshot-target.json" 2>/dev/null || echo 60)"
+          export POCKET_TICK_HZ="$hz"
+          echo "Guest bytecode at $POCKET_TICK_HZ Hz"
           bun install --ignore-scripts --no-frozen-lockfile
           bun run build:system
           ls -l ../assets/app.qjbc ../assets/app.pak
@@ -473,6 +477,16 @@ jobs:
         uses: maxim-lobanov/setup-xcode@v1
         with:
           xcode-version: latest-stable
+
+      # A fix in Pocket's native code (sdk/native) reaches the app only when
+      # its iOS library is built from source; the target's native_from_source
+      # turns that on (the same step as the launch check and TestFlight).
+      - name: Build Pocket's native iOS library from the Pocket revision
+        run: |
+          set -euo pipefail
+          on="$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1])).get("native_from_source", False))' ci-repo/screenshot-target.json)"
+          if [[ "$on" != "True" ]]; then echo "Using the open SDK's prebuilt native library"; exit 0; fi
+          bash ci-repo/tools/native/overlay_native_ios.sh pocket-source pocket-open-sdk
 
       - name: Read Flutter version
         id: flutter-version
@@ -689,6 +703,14 @@ jobs:
             # UiUi Quick Add opened and closed by deep link, so the clip does not depend on AXe's
             # taps (its input service drops out on these runners): the quick_add scene with
             # ?glass=uiui opens it; going back to the today scene closes it.
+            # Scrolling the today page: a quick flick up and back, then a slow drag. Each clip
+            # is read frame by frame afterwards (tools/scroll_judder.py) for frames that stall
+            # or jump inside the motion.
+            open_url "babylink://app/scene/$bar_scene"
+            sleep 4
+            CLIP_TAIL=3 clip scroll_1_flick_up axe swipe --start-x 201 --start-y 640 --end-x 201 --end-y 330 --duration 0.12 --delta 24 --udid "$device"
+            CLIP_TAIL=3 clip scroll_2_flick_down axe swipe --start-x 201 --start-y 330 --end-x 201 --end-y 640 --duration 0.12 --delta 24 --udid "$device"
+            CLIP_TAIL=1.5 clip scroll_3_slow_drag axe swipe --start-x 201 --start-y 620 --end-x 201 --end-y 380 --duration 2.0 --delta 2 --udid "$device"
             if [[ "$bar_scene" == uiuiDark_* ]]; then
               open_url "babylink://app/scene/$bar_scene"
               sleep 4
@@ -759,6 +781,14 @@ jobs:
             done
           else
             echo "::warning::ffmpeg is not installed; no frame strips"
+          fi
+
+          # Scroll evenness: per-frame shift of the scrolling content in each scroll clip.
+          if compgen -G "$out/clip_scroll_*.mp4" >/dev/null && command -v ffmpeg >/dev/null 2>&1; then
+            python3 -m pip install --quiet numpy >/dev/null 2>&1 || true
+            for f in "$out"/clip_scroll_*.mp4; do
+              python3 "$GITHUB_WORKSPACE/ci-repo/tools/scroll_judder.py" "$f" "${f%.mp4}_judder.json" || echo "::warning::scroll check failed for $f"
+            done
           fi
 
           xcrun simctl spawn "$device" log show --last 30m --style compact --predicate "process == \"Runner\"" > "$out/simulator-app.log" 2>/dev/null || true

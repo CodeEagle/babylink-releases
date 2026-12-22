@@ -1,16 +1,18 @@
 {
   "repository": "CodeEagle/BabyLink",
   "branch": "claude/glass-engine-v2",
-  "source_sha": "cc6a6d29d5261788f83686cf33ec7262fef963cd",
+  "source_sha": "52d299b124a577a8c3fc788761ae1548cf473029",
   "pocket_ref": "v0.1.46",
   "scenes": "uiuiDark_today_liquid_glass",
-  "note": "BabyLink preBlur number + Pocket a51c786d pre-blur clip position fix",
-  "updated_at": "2026-12-22T09:30:00Z",
+  "note": "BabyLink 52d299b + Pocket df5f9b11: snapped frame clock, exact touch coordinates, native built from source, 120 Hz bundle; scroll clips with a frame-by-frame evenness check",
+  "updated_at": "2026-12-22T23:59:00Z",
   "pocket_guest_ref": "claude/glass-engine-v2",
   "gate": "",
   "gate_scheme": "dark",
   "interactions": true,
   "perf": "",
   "runner": "macos-15",
-  "motion_fps": 120
+  "motion_fps": 120,
+  "native_from_source": true,
+  "tick_hz": 120
 }
