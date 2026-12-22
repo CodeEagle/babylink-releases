@@ -4,6 +4,6 @@
   "pocket_ref": "v0.1.46",
   "pocket_guest_ref": "claude/glass-engine-v2",
   "note": "BabyLink cc6a6d2: UiUi glass (from ktiays/UiUi) as the default; tab bar, segmented bars, buttons, cards, toast, switch, slider, stepper and Quick Add with the UiUi morph; smooth blur under Quick Add and the tab bar; Pocket native iOS library and glass from claude/glass-engine-v2",
-  "updated_at": "2026-12-22T23:25:00+09:00",
+  "updated_at": "2026-12-22T23:42:00+09:00",
   "native_from_source": true
 }
