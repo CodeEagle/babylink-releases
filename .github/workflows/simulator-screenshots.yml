@@ -677,7 +677,12 @@ jobs:
               CLIP_TAIL=3 clip uiui_menu_1_open axe tap -x 232 -y 419 --udid "$device"
               CLIP_TAIL=3 clip uiui_menu_2_close axe tap -x 120 -y 820 --udid "$device"
             fi
-            open_url "babylink://app/scene/layout_today_chalk_ruler"
+            # With a UiUi app scene asked for, the bar and Quick Add are recorded in UiUi glass.
+            bar_scene=layout_today_chalk_ruler; slow_scene=layout_health_chalk_ruler
+            if [[ " $SCENES " == *" uiuiDark_today_liquid_glass "* ]]; then
+              bar_scene=uiuiDark_today_liquid_glass; slow_scene=uiuiDark_health_liquid_glass
+            fi
+            open_url "babylink://app/scene/$bar_scene"
             sleep 3
             # Visit each tab once before recording. A page's first render
             # stalls the simulator's software renderer for a few hundred ms,
@@ -702,7 +707,7 @@ jobs:
             clip menu_4_close_outside axe tap -x 201 -y 140 --udid "$device"
             # The same morph 10x slower (?slow=10), so each frame of the
             # recording is a small step: read it for where the glass comes from.
-            open_url "babylink://app/scene/layout_health_chalk_ruler?slow=10"
+            open_url "babylink://app/scene/$slow_scene?slow=10"
             sleep 3
             # Leave the scene's route first: while it is the current URL, the
             # "+" re-applies it and the scene closes Quick Add straight away.
@@ -712,7 +717,7 @@ jobs:
             sleep 2
             CLIP_TAIL=7 clip slow_1_open axe tap -x "$x_add" -y "$bar_y" --udid "$device"
             CLIP_TAIL=6 clip slow_2_close axe tap -x 201 -y 140 --udid "$device"
-            open_url "babylink://app/scene/layout_health_chalk_ruler?slow=1"
+            open_url "babylink://app/scene/$slow_scene?slow=1"
           else
             echo "::warning::AXe is not installed; skipping the bar and menu interactions"
           fi
